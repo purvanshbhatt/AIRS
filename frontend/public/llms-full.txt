@@ -35,7 +35,7 @@ Law firms represent high-value aggregation targets. Rather than attacking Fortun
 
 3. The ResilAI 5-Stage Defense Playbook for Legal Practices:
 - Step 1: Enforce Phishing-Resistant MFA & Conditional Device Health
-  Continuously verify via Microsoft Entra ID and Okta that all partner, associate, and paralegal logins require biometric or hardware token MFA, and enforce conditional device encryption before permitting DMS access.
+  Continuously verify via Microsoft Entra ID and Cisco Duo that all partner, associate, and paralegal logins require biometric or hardware token MFA, and enforce conditional device encryption before permitting DMS access.
 - Step 2: Implement Immutable Air-Gapped Evidence & Case Backups
   Ensure that 100% of firm case files, email archives, and matter documents are mirrored to write-once-read-many (WORM) immutable cloud storage (AWS S3 Object Lock, Azure Immutable Blob) that cannot be altered or deleted by compromised admin accounts.
 - Step 3: Matter-Level Zero Trust Boundaries
@@ -101,7 +101,7 @@ PART 3: CORE ARCHITECTURAL INVARIANTS & VERIFICATION MODEL
 ResilAI strictly enforces that all readiness calculations, scoring algorithms, and compliance evaluations are executed through deterministic Python/TypeScript logic. AI models are NEVER used to calculate scores or judge compliance. AI is used solely as a language translation bridge to convert verified mathematical findings into executive business summaries ("Explain for Leadership").
 
 2. Cryptographic SHA-256 Provenance
-Every evidence record collected from operational connectors (AWS Security Hub, Splunk, Microsoft 365, Veeam, Sentinel) is normalized, canonicalized, and hashed using SHA-256. Tampered or modified telemetry is automatically rejected by the ingestion engine with an EvidenceIntegrityError.
+Every evidence record collected from operational connectors (AWS Security Hub, Splunk, Microsoft 365, Veeam, Wazuh) is normalized, canonicalized, and hashed using SHA-256. Tampered or modified telemetry is automatically rejected by the ingestion engine with an EvidenceIntegrityError.
 
 3. Standardized Connector Pipeline
 - Microsoft Entra ID / 365: Ingests user identity states, MFA registrations, conditional access compliance.

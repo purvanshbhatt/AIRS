@@ -67,11 +67,11 @@
     },
     {
       "title": "Sign-in protection",
-      "text": "Whether multi-factor authentication is on and which accounts are no longer used, from Microsoft Entra ID and Okta."
+      "text": "Whether multi-factor authentication is on and which accounts are no longer used, from Microsoft Entra ID and Cisco Duo."
     },
     {
       "title": "Devices",
-      "text": "Whether endpoint protection is active on every device, from tools such as CrowdStrike."
+      "text": "Whether endpoint protection is active on every device, from Microsoft Intune and Microsoft Defender."
     },
     {
       "title": "Cloud and email",
@@ -93,7 +93,7 @@
       "description": "Transform fragmented security telemetry into deterministic readiness scoring, continuous compliance verification, and plain-English executive impact translation.",
       "h1": "ResilAI: continuous incident readiness and cybersecurity verification",
       "summary": [
-        "ResilAI connects read-only to the systems a small organisation already runs, such as Microsoft 365, Entra ID, AWS, Veeam, CrowdStrike and Okta, and checks every day whether the safeguards that matter in an incident are really working.",
+        "ResilAI connects read-only to the systems a small organisation already runs, such as Microsoft 365, Entra ID, AWS, Veeam and Cisco Duo, and checks every day whether the safeguards that matter in an incident are really working.",
         "Leaders get one plain-English answer each morning: if an incident happened today, could we keep operating and prove we were ready? Scoring is deterministic and every piece of evidence carries a SHA-256 hash.",
         "ResilAI lists the laws and frameworks that apply where you operate: the United States, the European Union and United Kingdom, the Gulf states and Australia."
       ],
