@@ -3366,3 +3366,35 @@ Blocked By:
 Affected Teams:
 * Frontend
 * Marketing
+
+---
+
+Date: 2026-11-29
+Agent: Claude Code (Fable 5.2)
+Task: Fix what is broken; found and fixed the contact-form lead loss.
+Changes Made:
+* Contact form no longer loses leads: added and registered the contact endpoint (the server returned 404 for it in production), 503 and a log line on a failed write, removed the false-success fallbacks in `api.ts` and `Contact.tsx`. ADR-013.
+* Declared `pytest-asyncio` and `pypdf`; pytest skips gitignored `scratch/` and `.venv_linux/`.
+* `subscribe_org` test fixture; five paywall-stale tests subscribe their organization. Two invariant tests no longer use a hardcoded Linux path.
+* Frontend test timeout 15 s; two lazy-chunk waits widened.
+Files Modified:
+* app/api/v1/__init__.py, app/api/v1/contact.py (new), app/schemas/contact.py (new)
+* frontend/src/api.ts, frontend/src/pages/Contact.tsx, frontend/vitest.config.ts
+* frontend/src/test/public-site.test.tsx, frontend/src/test/network-map.test.tsx
+* tests/conftest.py, tests/test_contact.py (new), tests/test_assessments.py, tests/test_integrations.py, tests/test_e2e_vertical_config.py
+* requirements.txt, pytest.ini, docs/HANDOFF.md, docs/agent_memory/ARCHITECTURE_DECISIONS.md, ACTIVE_CONTEXT.md
+Dependencies Created/Updated:
+* requirements.txt: pytest-asyncio>=0.23.0, pypdf>=5.0.0
+Verification:
+* Backend: 1849 passed, 1 failed, 6 skipped (`pytest -q`). Frontend: 560/560 (`vitest run`), `npx tsc -b` exit 0.
+* Contact page checked in a local browser with the API down: error shown, input kept, no "Message Received".
+Business Impact:
+* Until this is deployed, every inquiry sent through resilai.org/contact is discarded while the visitor is told it was received.
+Next Recommended Task:
+* Deploy API and site; confirm POST /api/v1/contact returns 201 in production.
+Blocked By:
+* Owner: deploy; the 403-vs-404 cross-tenant contract; rate limiting is switched off in `app/main.py`.
+Affected Teams:
+* Backend
+* Frontend
+* Growth

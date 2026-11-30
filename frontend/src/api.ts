@@ -1012,17 +1012,13 @@ export interface ContactInquiryInput {
   message?: string;
 }
 
-export const submitContactInquiry = async (data: ContactInquiryInput): Promise<{ success: boolean; id?: string }> => {
-  try {
-    return await request<{ success: boolean; id?: string }>('/api/v1/contact', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-  } catch {
-    // If backend contact endpoint is optional / pending, return success locally for seamless UX
-    return { success: true, id: `inq_${Date.now()}` };
-  }
-};
+// Rejects when the server did not store the inquiry. Callers must show that:
+// reporting success for a message nobody received loses the lead.
+export const submitContactInquiry = (data: ContactInquiryInput): Promise<{ success: boolean; id?: string }> =>
+  request<{ success: boolean; id?: string }>('/api/v1/contact', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
 
 // =============================================================================
 // GOVERNANCE & ANALYTICS CONTROL (Phase 5)

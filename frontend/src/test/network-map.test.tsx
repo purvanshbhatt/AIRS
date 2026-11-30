@@ -212,11 +212,12 @@ describe('NetworkMap', () => {
     try {
       fireEvent.click(screen.getByRole('button', { name: /3D/ }));
       // The three.js chunk is lazy: give the import room when the whole suite runs in parallel.
-      await waitFor(() => expect(screen.getByTestId('fake-graph-3d')).toBeInTheDocument(), { timeout: 4000 });
+      await waitFor(() => expect(screen.getByTestId('fake-graph-3d')).toBeInTheDocument(), { timeout: 10_000 });
       expect(screen.getByTestId('fake-graph-3d').getAttribute('data-node-count')).toBe('5');
       expect(screen.queryByTestId('network-map-3d-lite-note')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /2D/ }));
-      await waitFor(() => expect(screen.getByTestId('fake-graph-2d')).toBeInTheDocument());
+      // The 2D graph is a lazy chunk too.
+      await waitFor(() => expect(screen.getByTestId('fake-graph-2d')).toBeInTheDocument(), { timeout: 10_000 });
     } finally {
       HTMLCanvasElement.prototype.getContext = original;
     }

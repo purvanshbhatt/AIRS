@@ -15,7 +15,7 @@ Exposes:
 """
 
 from fastapi import APIRouter
-from app.api.v1 import methodology, pilot_leads, integrations, telemetry, frameworks, config, governance_webhook, connectors, telemetry_events, mobile, inventory, continuous_scoring, simulations, policies, metrics, telemetry_roi, intelligence, control_verification, readiness, technology, decisions, reports, evidence, network, api_reference, questionnaires, ai_act
+from app.api.v1 import methodology, pilot_leads, integrations, telemetry, frameworks, config, governance_webhook, connectors, telemetry_events, mobile, inventory, continuous_scoring, simulations, policies, metrics, telemetry_roi, intelligence, control_verification, readiness, technology, decisions, reports, evidence, network, api_reference, questionnaires, ai_act, contact
 
 router = APIRouter()
 router.include_router(config.router, tags=["config"])
@@ -45,3 +45,4 @@ router.include_router(decisions.router, tags=["decisions"])
 router.include_router(evidence.router, tags=["evidence"])
 router.include_router(api_reference.router, tags=["reference"])
 router.include_router(questionnaires.router, tags=["questionnaires"])
+router.include_router(contact.router)

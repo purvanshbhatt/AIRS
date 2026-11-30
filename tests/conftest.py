@@ -106,6 +106,23 @@ def db_session():
         Base.metadata.drop_all(bind=engine)
 
 
+@pytest.fixture
+def subscribe_org(db_session):
+    """Give an organization a paid plan, the way a completed checkout does.
+
+    Paid routes answer 402 for an organization on the free plan, so a test that
+    exercises one has to subscribe its organization first.
+    """
+    from app.services.billing.entitlements import EntitlementService
+
+    def _subscribe(org_id: str, plan: str = "growth") -> None:
+        assert EntitlementService(db_session).activate_plan(org_id, plan), (
+            f"could not activate plan {plan!r} for organization {org_id}"
+        )
+
+    return _subscribe
+
+
 from app.core.auth import User, require_auth
 
 # Mock users for testing

@@ -3,6 +3,13 @@ Date: 2026-11-16
 Status: Daily Backup Snapshot & Remote Backup Branch Synchronization Verified (backup, daily-sync, backup-sync synchronized with staging at cd264ef; workflow & test harness green)
 
 ## Recent Actions
+- 2026-11-29 Contact-form lead loss fixed (code only, not deployed):
+  - The contact page posted to `/api/v1/contact`, which did not exist on the server (`api.resilai.org` returned 404 for it on 2026-11-29, 200 for `/health`). The page still showed "Message Received" because `submitContactInquiry` and `Contact.tsx` both reported success on any error.
+  - Added `app/api/v1/contact.py` and `app/schemas/contact.py`, registered the router, 503 plus a log line when the inquiry cannot be stored, removed both client fallbacks. The form now shows an error with the contact address and keeps the visitor's input. ADR-013.
+  - `requirements.txt`: `pytest-asyncio`, `pypdf` (tests import them; CI installs only this file). `pytest.ini` skips gitignored `scratch/` and `.venv_linux/`.
+  - `subscribe_org` fixture in `tests/conftest.py`; five tests written before the paywall use it. Two scoring-invariant tests no longer use a hardcoded `/run/media/...` path.
+  - `frontend/vitest.config.ts` `testTimeout` 15 s; lazy-chunk waits widened in `network-map.test.tsx`.
+  - Results: frontend 560/560, `npx tsc -b` exit 0, backend 1849 passed, 1 failed, 6 skipped.
 - 2026-11-16 GitHub Actions Daily Snapshot & Remote Backup Synchronization (backup, daily-sync, backup-sync):
   - Verified `.github/workflows/daily-backup-sync.yml` against all required specifications: schedule cron `0 4 * * *`, `workflow_dispatch`, repository checkout with full history, remote branch `daily-sync` merge from `staging`, origin push with mirror to `backup` and `backup-sync`, strict branch protection blocking pushes to `main` and `demo-stable`, and markdown audit summary logged to `$GITHUB_STEP_SUMMARY`.
   - Synchronized branches `backup`, `daily-sync`, and `staging` with `origin` at `cd264ef`.

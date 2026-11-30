@@ -67,3 +67,10 @@ Decision: Decision Engine delegates to scoring; `project_readiness()` MUST equal
 Reason: Spec's anti-drift AC; preserve scoring invariant under what-if projection.
 Status: Accepted. Extends ADR-001, ADR-007.
 Record: `docs/architecture/ADR/ADR-012-decision-engine-delegates-to-scoring.md`
+
+ADR-013
+Decision: A public intake endpoint (contact, pilot request) confirms a submission only after the row is committed. A failed write returns 503 and is logged; the client shows the failure and a direct contact address. No layer may substitute a local "success".
+Reason: Three stacked fallbacks (handler swallowed the DB error, `api.ts` returned a fake id, `Contact.tsx` set "submitted" in its catch) hid that `/api/v1/contact` did not exist on the server. Production answered 404 and the site still said "Message Received", so every inquiry was lost without a trace. Evidence beats self-attestation applies to our own forms.
+Alternatives rejected: keep the "graceful" fallback (hides outages, loses leads); queue in the browser and retry later (no delivery guarantee, visitor still told it worked).
+Consequence: an outage is now visible to the visitor; that is intended. Any new public form follows the same rule.
+Status: Accepted, 2026-11-29. Enforced by `tests/test_contact.py` and `frontend/src/test/public-site.test.tsx`.
