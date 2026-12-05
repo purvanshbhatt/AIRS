@@ -3,7 +3,7 @@ _Updated by the last agent session. Keep under 40 lines._
 
 ## Current state
 - Branch `staging`. SEO work for the US, Europe, the Gulf and Australia is committed, pushed and live on `resilai.org` (deployed 2026-11-20).
-- Production frontend = commit `cd264ef` plus the SEO commit only, built in a throwaway worktree and deployed by hand with `firebase deploy --only hosting:marketing`. The other staging changes since 16 Nov are not in production.
+- Production frontend (deployed 2026-12-05) = commit `cd264ef` plus the `frontend/` and `firebase.json` changes of `cb91581`, `6d49918`, `34f0d99` and `d87c8bc`, built in a throwaway worktree and deployed by hand with `firebase deploy --only hosting:marketing`. One edit exists only in that build: the old Pricing FAQ "What telemetry connectors are supported?" no longer names CrowdStrike (staging has no such FAQ). The other staging changes since 16 Nov, including the contact-form fix, are not in production.
 - Frontend: `tsc -b` clean, 560 vitest tests pass, `npm run build:production` works. Backend: 1849 passed, 1 failed, 6 skipped.
 
 ## What changed last session (2026-11-20)
