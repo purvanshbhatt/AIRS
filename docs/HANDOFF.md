@@ -19,8 +19,7 @@ _Updated by the last agent session. Keep under 40 lines._
 ## Marketing and fundraising (2026-11-27)
 - Drafts are in the untracked folders `docs/marketing/` (start at `00-stock-take.md`) and `docs/investor/`. Never `git add` them; they are not in `.gitignore`, so avoid `git add .`.
 - Nothing has been sent, posted or submitted. Founder blanks are marked `[OWNER]`.
-- Fixed 27 Nov, not deployed: `BUSINESS_MODEL.md` prices match the pricing page; `EXECUTIVE_OVERVIEW.md` drops the "90%" and medical-device claims; `pricing.md` drops insurer names; `llms.txt` lists only connectors in `app/connectors/`; `Pricing.tsx` says "the founder", not "engineers".
-- Still unsupported in public copy: "led by security engineers" in `About.tsx`; "Case Studies" link label and AWS standby claim in `llms.txt`.
+- Fixed 27 Nov, live since 5 Dec: public copy matches the pricing page, names no insurers, and names only connectors in `app/connectors/`. Still unsupported: "led by security engineers" in `About.tsx`; "Case Studies" link label and AWS standby claim in `llms.txt`.
 
 ## Next steps
 0. Deploy the API, then the site: production drops every contact inquiry (`api.resilai.org/api/v1/contact` was 404 on 2026-11-29 while the page said "Message Received"). Fixed in code 2026-11-29, ADR-013; confirm `POST /api/v1/contact` returns 201 afterwards.
