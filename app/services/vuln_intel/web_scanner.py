@@ -187,6 +187,53 @@ def _unverified_cert_info(der: Optional[bytes], now: datetime, error: str) -> Di
     return info
 
 
+# Cryptographic inventory, per NSA's advisory "Immediate Actions to Push Toward
+# Post-Quantum" (2 Dec 2026): step 1 asks for the algorithms each system uses,
+# checked against the CNSA 2.0 and CNSA 1.0 tables in its appendix.
+_ML_DSA = {
+    "2.16.840.1.101.3.4.3.17": "ML-DSA-44",
+    "2.16.840.1.101.3.4.3.18": "ML-DSA-65",
+    "2.16.840.1.101.3.4.3.19": "ML-DSA-87",
+}
+
+
+def cert_key_profile(der: bytes) -> Tuple[Optional[str], Optional[str]]:
+    """Certificate key and its place in the CNSA tables: ``cnsa2``, ``cnsa1`` or ``not_approved``."""
+    try:
+        from cryptography import x509
+        from cryptography.hazmat.primitives.asymmetric import ec, rsa
+        cert = x509.load_der_x509_certificate(der)
+        # OID first: older ``cryptography`` releases cannot load an ML-DSA key.
+        name = _ML_DSA.get(cert.public_key_algorithm_oid.dotted_string)
+        if name:
+            return name, "cnsa2" if name == "ML-DSA-87" else "not_approved"
+        key = cert.public_key()
+    except Exception as exc:  # unparsable certificate or unknown key type
+        logger.debug("Could not read certificate key: %s", exc)
+        return None, None
+    if isinstance(key, rsa.RSAPublicKey):
+        return f"RSA {key.key_size}", "cnsa1" if key.key_size >= 3072 else "not_approved"
+    if isinstance(key, ec.EllipticCurvePublicKey):
+        # The advisory flags "elliptic curves other than P-384 or P-521".
+        return f"ECDSA {key.curve.name}", "cnsa1" if key.curve.name in ("secp384r1", "secp521r1") else "not_approved"
+    return type(key).__name__.replace("PublicKey", ""), "not_approved"
+
+
+def _crypto_info(sock: ssl.SSLSocket) -> Dict[str, Any]:
+    """Protocol, cipher, key exchange and certificate key this connection used."""
+    cipher = sock.cipher()
+    der = sock.getpeercert(binary_form=True)
+    cert_key, cert_profile = cert_key_profile(der) if der else (None, None)
+    return {
+        "protocol": sock.version(),
+        "cipher": cipher[0] if cipher else None,
+        # shortcut: ssl reports the key-exchange group only from Python 3.15, None until the runtime is upgraded
+        "key_exchange": sock.group() if hasattr(sock, "group") else None,
+        "cert_key": cert_key,
+        "cert_profile": cert_profile,
+    }
+
+
 def default_fetcher(url: str, ip: str, timeout: float = TIMEOUT_SECONDS,
                     max_body: int = MAX_BODY_BYTES) -> FetchResult:
     """GET ``url`` by connecting to ``ip`` (already validated) with the right Host / SNI."""
@@ -221,6 +268,7 @@ def default_fetcher(url: str, ip: str, timeout: float = TIMEOUT_SECONDS,
                 insecure.verify_mode = ssl.CERT_NONE
                 sock = insecure.wrap_socket(_connect(), server_hostname=host)
                 tls_info = _unverified_cert_info(sock.getpeercert(binary_form=True), now, reason)
+            tls_info.update(_crypto_info(sock))
 
         path = quote(parts.path or "/", safe="/%:@!$&'()*+,;=-._~")
         if parts.query:
@@ -531,6 +579,13 @@ class WebScanner:
                     "title": f"Certificate expires in {max(days, 0)} days",
                     "severity": "high" if days < 7 else "medium",
                     "fix": "Renew the TLS certificate now, or turn on automatic renewal with your host.",
+                })
+            # Our client offers TLS 1.3, so an older version is the server's choice.
+            if tls.get("protocol") and tls["protocol"] != "TLSv1.3":
+                issues.append({
+                    "title": f"Site uses {tls['protocol']}, not TLS 1.3", "severity": "low",
+                    "fix": "Turn on TLS 1.3 on the web server or load balancer. Post-quantum key "
+                           "exchange is only available in TLS 1.3.",
                 })
         flags = result["headers"]
         if final_https and not flags["hsts"]:

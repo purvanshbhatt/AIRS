@@ -3,6 +3,11 @@ Date: 2026-11-16
 Status: Daily Backup Snapshot & Remote Backup Branch Synchronization Verified (backup, daily-sync, backup-sync synchronized with staging at cd264ef; workflow & test harness green)
 
 ## Recent Actions
+- 2026-12-05 Post-quantum check and cryptographic inventory (code only, not deployed):
+  - Read NSA's advisory "Immediate Actions to Push Toward Post-Quantum" (2 Dec 2026) and the ONCD, NSA and CISA joint statement of the same day. Our own stack needed no change: AES-256-GCM field encryption; `resilai.org` and `api.resilai.org` negotiate TLS 1.3 with `X25519MLKEM768`; the RSA 2048 certificates and the Firebase Auth tokens are Google's.
+  - Website check records TLS version, cipher and certificate key, marks the key against the advisory's CNSA tables, and raises a low issue below TLS 1.3 (`app/services/vuln_intel/web_scanner.py`, shown in `WebAssetsPanel.tsx`). Key-exchange group is null until the runtime is Python 3.15.
+  - `compliance_engine.py` lists NSA CNSA 2.0 as recommended for US defence and government suppliers.
+  - Backend security audit run. Findings are open, were reported to the owner in the session, and are not recorded in this public repo.
 - 2026-11-29 Contact-form lead loss fixed (code only, not deployed):
   - The contact page posted to `/api/v1/contact`, which did not exist on the server (`api.resilai.org` returned 404 for it on 2026-11-29, 200 for `/health`). The page still showed "Message Received" because `submitContactInquiry` and `Contact.tsx` both reported success on any error.
   - Added `app/api/v1/contact.py` and `app/schemas/contact.py`, registered the router, 503 plus a log line when the inquiry cannot be stored, removed both client fallbacks. The form now shows an error with the contact address and keeps the visitor's input. ADR-013.

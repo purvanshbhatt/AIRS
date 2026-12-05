@@ -75,6 +75,13 @@ function Check({ tone, children, technical }: { tone: Tone; children: React.Reac
   );
 }
 
+// Where the certificate key sits in NSA's CNSA algorithm tables.
+const CNSA_LABEL = {
+  cnsa2: 'post-quantum, CNSA 2.0',
+  cnsa1: 'CNSA 1.0',
+  not_approved: 'not in NSA CNSA suites',
+} as const;
+
 function tlsCheck(scan: WebAssetScanResult): { tone: Tone; text: string; technical?: string } {
   const tls = scan.tls;
   const isHttps = /^https:/i.test(scan.final_url || scan.url || '');
@@ -88,7 +95,13 @@ function tlsCheck(scan: WebAssetScanResult): { tone: Tone; text: string; technic
         };
   }
   const expires = formatDate(tls.expires_at);
-  const technical = [tls.issuer ? `Issuer: ${tls.issuer}` : null, expires ? `Expires ${expires}` : null].filter(Boolean).join(' · ') || undefined;
+  const technical = [
+    tls.issuer ? `Issuer: ${tls.issuer}` : null,
+    expires ? `Expires ${expires}` : null,
+    tls.protocol,
+    tls.key_exchange ? `Key exchange: ${tls.key_exchange}` : null,
+    tls.cert_key ? `Certificate key: ${tls.cert_key}${tls.cert_profile ? ` (${CNSA_LABEL[tls.cert_profile]})` : ''}` : null,
+  ].filter(Boolean).join(' · ') || undefined;
   if (!tls.valid) {
     return {
       tone: 'critical',

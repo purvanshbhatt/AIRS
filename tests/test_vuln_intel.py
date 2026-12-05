@@ -996,6 +996,34 @@ class TestWebScannerFingerprint:
         assert all(set(i) == {"title", "severity", "fix"} for i in result["issues"])
         assert result["scanned_at"] == "2026-11-09T12:00:00Z"
 
+    def test_older_tls_version_is_an_issue_and_tls13_is_not(self):
+        old = self._scan({}, tls={**GOOD_TLS, "protocol": "TLSv1.2"})
+        assert any(i["title"] == "Site uses TLSv1.2, not TLS 1.3" and i["severity"] == "low" for i in old["issues"])
+        new = self._scan({}, tls={**GOOD_TLS, "protocol": "TLSv1.3"})
+        assert not any("TLS 1.3" in i["title"] for i in new["issues"])
+
+    def test_certificate_key_is_marked_against_the_cnsa_tables(self):
+        from datetime import timedelta
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec, ed25519, rsa
+        from cryptography.x509.oid import NameOID
+        from app.services.vuln_intel.web_scanner import cert_key_profile
+
+        def der(key, algorithm=hashes.SHA256()):
+            name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "clinic.example.com")])
+            cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+                    .serial_number(1).not_valid_before(NOW).not_valid_after(NOW + timedelta(days=1))
+                    .sign(key, algorithm))
+            return cert.public_bytes(serialization.Encoding.DER)
+
+        assert cert_key_profile(der(rsa.generate_private_key(65537, 2048))) == ("RSA 2048", "not_approved")
+        assert cert_key_profile(der(rsa.generate_private_key(65537, 3072))) == ("RSA 3072", "cnsa1")
+        assert cert_key_profile(der(ec.generate_private_key(ec.SECP256R1()))) == ("ECDSA secp256r1", "not_approved")
+        assert cert_key_profile(der(ec.generate_private_key(ec.SECP384R1()))) == ("ECDSA secp384r1", "cnsa1")
+        assert cert_key_profile(der(ed25519.Ed25519PrivateKey.generate(), None)) == ("Ed25519", "not_approved")
+        assert cert_key_profile(b"not a certificate") == (None, None)
+
     def test_plain_http_site(self):
         result = self._scan({}, url="http://clinic.example.com")
         assert result["tls"] is None

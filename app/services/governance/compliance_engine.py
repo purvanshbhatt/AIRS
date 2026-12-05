@@ -110,6 +110,7 @@ def get_applicable_frameworks(org: Organization) -> List[ApplicableFramework]:
       - uses_ai_in_production → NIST AI RMF
       - financial_services → NIST CSF 2.0 + FFIEC
       - government_contractor → FedRAMP (recommended)
+      - handles_dod_data OR government_contractor (US) → NSA CNSA 2.0 (recommended)
     """
     frameworks: List[ApplicableFramework] = []
 
@@ -219,6 +220,24 @@ def get_applicable_frameworks(org: Organization) -> List[ApplicableFramework]:
             reason="Government contractor — FedRAMP authorization recommended for cloud services",
             mandatory=False,
             reference_url="https://www.fedramp.gov/",
+        ))
+
+    # ── CNSA 2.0 (post-quantum cryptography) ─────────────────────────────
+    if (org.handles_dod_data or org.government_contractor) and us_scope:
+        frameworks.append(ApplicableFramework(
+            framework="NSA CNSA 2.0 (CNSS Policy 15)",
+            reason=(
+                "Post-quantum algorithm suite for US National Security Systems and the products "
+                "sold into them. NSA's advisory of 2 December 2026 asks their owners, operators "
+                "and vendors to speed up the move. Check whether your contracts make you one"
+            ),
+            mandatory=False,
+            reference_url="https://www.nsa.gov/Cybersecurity/Post-Quantum-Cryptography-Resource-Hub/",
+            evidence_note=(
+                "The website check records the TLS version and certificate algorithm of each "
+                "site you register and marks the certificate against the CNSA tables. ResilAI "
+                "does not inventory internal systems, VPN, SSH, code signing or firmware."
+            ),
         ))
 
     # ── European Union ───────────────────────────────────────────────────

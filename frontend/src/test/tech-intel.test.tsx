@@ -160,7 +160,10 @@ const SCAN: WebAssetScanResult = {
   reachable: true,
   status_code: 200,
   final_url: 'https://portal.example.com/',
-  tls: { valid: true, expires_at: '2026-11-19T00:00:00Z', days_left: 10, issuer: "Let's Encrypt" },
+  tls: {
+    valid: true, expires_at: '2026-11-19T00:00:00Z', days_left: 10, issuer: "Let's Encrypt",
+    protocol: 'TLSv1.3', cipher: 'TLS_AES_256_GCM_SHA384', key_exchange: null, cert_key: 'RSA 2048', cert_profile: 'not_approved',
+  },
   headers: { hsts: true, csp: false, x_frame_options: true, x_content_type_options: true, referrer_policy: false },
   detected: [{ name: 'WordPress', version: '6.2', evidence: 'meta generator' }],
   issues: [{ title: 'Certificate expires soon', severity: 'high', fix: 'Renew the certificate with your hosting provider.' }],
@@ -652,6 +655,7 @@ describe('Software Watch (/technology/intelligence)', () => {
       expect(api.scanWebAsset).toHaveBeenCalledWith(ORG, 'wa-1');
       expect(result).toHaveTextContent('The site is up and answering visitors.');
       expect(result).toHaveTextContent('The security certificate expires in 10 days. Ask IT to renew it now.');
+      expect(result).toHaveTextContent('TLSv1.3 · Certificate key: RSA 2048 (not in NSA CNSA suites)');
       const headerChecks = within(within(result).getByTestId('web-header-checks')).getAllByTestId('web-check');
       expect(headerChecks).toHaveLength(5);
       expect(headerChecks.filter(c => c.getAttribute('data-tone') === 'warning')).toHaveLength(2);

@@ -58,6 +58,14 @@ def _get(org, name):
     return next(f for f in get_applicable_frameworks(org) if f.framework == name)
 
 
+def test_cnsa_2_is_recommended_for_us_defence_and_government_suppliers_only():
+    cnsa = "NSA CNSA 2.0 (CNSS Policy 15)"
+    assert _get(_org(handles_dod_data=True), cnsa).mandatory is False
+    assert "does not inventory" in _get(_org(regions=["US"], government_contractor=True), cnsa).evidence_note
+    assert cnsa not in _names(_org())
+    assert cnsa not in _names(_org(regions=["EU"], government_contractor=True))
+
+
 # ---------------------------------------------------------------------------
 # EU AI Act
 # ---------------------------------------------------------------------------

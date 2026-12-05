@@ -2882,6 +2882,12 @@ export interface WebAssetTls {
   expires_at: string | null;
   days_left: number | null;
   issuer: string | null;
+  // Cryptographic inventory; absent on scans stored before it was recorded.
+  protocol?: string | null;
+  cipher?: string | null;
+  key_exchange?: string | null;
+  cert_key?: string | null;
+  cert_profile?: 'cnsa2' | 'cnsa1' | 'not_approved' | null;
 }
 
 export interface WebAssetHeaders {

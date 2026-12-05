@@ -3398,3 +3398,35 @@ Affected Teams:
 * Backend
 * Frontend
 * Growth
+
+---
+
+Date: 2026-12-05
+Agent: Claude Code (Fable 5.2)
+Task: Check our encryption against NSA's 2 December 2026 post-quantum advisory; add a compliance item and a differentiator.
+Changes Made:
+* Our own stack needed no change: AES-256-GCM field encryption; `resilai.org` and `api.resilai.org` negotiate TLS 1.3 with the hybrid group `X25519MLKEM768` (checked with `openssl s_client`). Certificates (RSA 2048) and Firebase Auth tokens are Google-managed.
+* Website check records TLS version, cipher and certificate key, marks the key against the advisory's CNSA 2.0 and CNSA 1.0 tables, and raises a low issue when the site negotiates below TLS 1.3. The panel shows it in the certificate detail line.
+* Compliance engine lists "NSA CNSA 2.0 (CNSS Policy 15)" as recommended for US organisations that handle DoD data or are government contractors, with a note on what ResilAI does and does not inventory.
+* Backend security audit and a security review of the staging diff were run. Findings are open and were reported to the owner in the session; they are not recorded in this public repo.
+Files Modified:
+* app/services/vuln_intel/web_scanner.py, app/services/governance/compliance_engine.py, app/services/demo/demo_stack.py
+* frontend/src/api.ts, frontend/src/components/techintel/WebAssetsPanel.tsx
+* tests/test_vuln_intel.py, tests/test_regional_frameworks.py, tests/test_governance.py, frontend/src/test/tech-intel.test.tsx
+* docs/HANDOFF.md, docs/agent_memory/ACTIVE_CONTEXT.md
+Dependencies Created/Updated:
+* None.
+Verification:
+* Backend full run: 1860 passed, 2 failed, 5 skipped. One failure was a stale framework count in `tests/test_governance.py`, fixed and its file re-run green (312 passed across the five affected test files). The other is the known 403-vs-404 cross-tenant test.
+* Frontend: `npx tsc -b` exit 0; `tech-intel.test.tsx` 33/33.
+* Real fetcher run against `https://resilai.org`: `protocol TLSv1.3`, `cert_key RSA 2048`, `cert_profile not_approved`.
+* Not checked in a browser.
+Business Impact:
+* A measured cryptographic inventory of the customer's public sites, mapped to NSA's tables: evidence instead of a checklist answer.
+Next Recommended Task:
+* Fix the audit findings before the next API deploy.
+Blocked By:
+* Owner: decision on the audit fixes; deploy.
+Affected Teams:
+* Backend
+* Frontend
