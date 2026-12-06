@@ -246,6 +246,10 @@ class Settings(BaseSettings):
     STRIPE_SECRET_KEY: Optional[str] = None
     STRIPE_PUBLISHABLE_KEY: Optional[str] = None
     STRIPE_WEBHOOK_SECRET: Optional[str] = None
+    # HMAC secret for the server-to-server telemetry webhooks. One secret for the
+    # whole deployment: its holder can write telemetry for any organization, so it
+    # is for systems we run. Customers use per-organization API keys. Unset = refused.
+    WEBHOOK_SECRET: Optional[str] = None
     STRIPE_PRICE_FOUNDING_SYSADMIN: Optional[str] = None  # $149/mo locked seat; falls back to design-partner price
     STRIPE_PRICE_DESIGN_PARTNER: Optional[str] = None
     STRIPE_PRICE_GROWTH: Optional[str] = None

@@ -68,9 +68,14 @@ class TelemetryInterceptor:
                     detail="Missing X-Hub-Signature-256 header"
                 )
                 
-            # In a real scenario, retrieve the secret associated with the client/org
-            # Here we use a dummy secret for the interceptor logic
-            secret = b"shared-telemetry-secret"
+            # Fail closed: with no configured secret nobody can sign a payload.
+            from app.core.config import settings
+            if not settings.WEBHOOK_SECRET:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Webhook secret not configured on server.",
+                )
+            secret = settings.WEBHOOK_SECRET.encode("utf-8")
             expected_signature = "sha256=" + hmac.new(secret, body_bytes, hashlib.sha256).hexdigest()
             
             if not hmac.compare_digest(signature_header, expected_signature):

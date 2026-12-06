@@ -3,6 +3,12 @@ Date: 2026-11-16
 Status: Daily Backup Snapshot & Remote Backup Branch Synchronization Verified (backup, daily-sync, backup-sync synchronized with staging at cd264ef; workflow & test harness green)
 
 ## Recent Actions
+- 2026-12-06 Security audit fixes (code only, not deployed):
+  - Telemetry webhook secret moved from a literal in the source to `WEBHOOK_SECRET`; the route answers 503 when it is unset.
+  - Ownership checks (`require_org_access`, or `_authorize` in `technology.py`) on the `{org_id}` routes of continuous scoring, mobile, simulations, decisions, policies and the three legacy technology routes. Control verification uses the caller's own organization.
+  - Webhook delivery validates the URL on every send with the website check's public-address rule. An API key only writes telemetry for its own organization. Stripe events need a signature outside local. Roles are not read from the email. Mock auth is local only.
+  - `npm audit fix`: `react-router` 7.18.7, `re2js` 2.10.0. Eight advisories remain in Node-only packages under `firebase`.
+  - New tests in `tests/test_audit_fixes.py`.
 - 2026-12-05 Post-quantum check and cryptographic inventory (code only, not deployed):
   - Read NSA's advisory "Immediate Actions to Push Toward Post-Quantum" (2 Dec 2026) and the ONCD, NSA and CISA joint statement of the same day. Our own stack needed no change: AES-256-GCM field encryption; `resilai.org` and `api.resilai.org` negotiate TLS 1.3 with `X25519MLKEM768`; the RSA 2048 certificates and the Firebase Auth tokens are Google's.
   - Website check records TLS version, cipher and certificate key, marks the key against the advisory's CNSA tables, and raises a low issue below TLS 1.3 (`app/services/vuln_intel/web_scanner.py`, shown in `WebAssetsPanel.tsx`). Key-exchange group is null until the runtime is Python 3.15.

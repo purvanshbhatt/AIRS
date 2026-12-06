@@ -95,6 +95,8 @@ async def verify_webhook_signature(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Invalid API key or insufficient scope.",
             )
+        # The event names no organization, so the key's own one scopes the match.
+        request.state.api_key_org = key.owner_org_id
         return "api_key_verified"
 
     # Path 3: No auth
@@ -122,6 +124,7 @@ async def verify_webhook_signature(
     ),
 )
 async def ingest_siem_event(
+    request: Request,
     payload: SIEMEventPayload,
     db: Session = Depends(get_db),
     auth_method: str = Depends(verify_webhook_signature),
@@ -138,7 +141,9 @@ async def ingest_siem_event(
     )
 
     service = TelemetryVerificationService(db)
-    result = service.process_siem_event(payload)
+    result = service.process_siem_event(
+        payload, organization_id=getattr(request.state, "api_key_org", None)
+    )
 
     # If a finding was verified, trigger GHI recomputation
     if result.status == "verified" and result.finding_id:

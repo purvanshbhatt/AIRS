@@ -312,9 +312,9 @@ async def billing_webhook(
 
     raw_body = await request.body()
     sig_header = request.headers.get("stripe-signature", "")
-    is_prod = (settings.ENV == Environment.PROD) or (settings.ENVIRONMENT == "production")
-
-    if settings.STRIPE_WEBHOOK_SECRET or is_prod:
+    # Unsigned events are accepted on a developer's machine only: a deployed
+    # staging or demo without the secret must not let anyone activate a plan.
+    if settings.STRIPE_WEBHOOK_SECRET or not settings.is_local:
         if not CheckoutService.verify_stripe_signature(
             raw_body,
             sig_header,

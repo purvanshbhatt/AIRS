@@ -3430,3 +3430,39 @@ Blocked By:
 Affected Teams:
 * Backend
 * Frontend
+
+---
+
+Date: 2026-12-06
+Agent: Claude Code (Fable 5.2)
+Task: Fix the findings of the 5 December security audit.
+Changes Made:
+* Telemetry webhook: the HMAC secret was a literal in the source of a public repo. It now comes from `WEBHOOK_SECRET` and the route answers 503 when that is unset.
+* Tenant isolation: ownership checks on the `{org_id}` routes of continuous scoring, mobile, simulations (history and detail), decisions, policies (violations) and the three legacy technology routes. Control verification uses the caller's own organization instead of one shared fallback tenant.
+* Webhook delivery validates the target URL on every send, with the website check's public-address rule (also refuses 0.0.0.0/8, CGNAT and IPv4-mapped IPv6).
+* An API key can only write telemetry for its own organization (both SIEM ingest routes).
+* Stripe webhook events need a valid signature everywhere except a local machine. Roles are no longer read from the email text. Mock authentication is local only.
+* `npm audit fix`: `react-router` 7.18.7 and `re2js` 2.10.0.
+Files Modified:
+* app/core/security/webhooks.py, app/core/security/rbac.py, app/core/auth.py, app/core/config.py
+* app/api/billing.py, app/api/v1/{continuous_scoring,control_verification,decisions,governance_webhook,mobile,policies,simulations,technology,telemetry}.py
+* app/services/integrations.py, app/services/telemetry.py
+* tests/test_audit_fixes.py (new), tests/test_runtime_guardrails.py, tests/test_decisions_api.py, tests/test_technology_api.py, tests/test_vuln_intel.py
+* frontend/package-lock.json, docs/HANDOFF.md, docs/agent_memory/ACTIVE_CONTEXT.md
+Dependencies Created/Updated:
+* frontend lockfile only: react-router and react-router-dom 7.18.7, re2js 2.10.0. `package.json` unchanged.
+* New optional setting `WEBHOOK_SECRET`.
+Verification:
+* Backend: 1890 passed, 1 failed, 5 skipped. The failure is the known 403-vs-404 cross-tenant contract test.
+* Frontend: 560/560, `npx tsc -b` exit 0, `npm run build:production` succeeds.
+* Not exercised against a deployed environment.
+Business Impact:
+* Until the API is deployed, production still runs the code from before these fixes.
+Next Recommended Task:
+* Deploy the API. Then decide on per-organization webhook secrets with a replay window, and a server-issued ExternalId for the AWS role path.
+Blocked By:
+* Owner: deploy.
+Affected Teams:
+* Backend
+* Frontend
+* DevOps

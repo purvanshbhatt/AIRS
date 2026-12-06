@@ -1406,7 +1406,10 @@ class TestStackApi:
             ("PHP", "8.1.2", "manual", "vulnerable")]
         assert body["coverage"]["sources_seen"] == ["manual"]
 
-    def test_existing_routes_still_work(self, client):
+    def test_existing_routes_still_work(self, client, db_session):
+        from app.models.organization import Organization
+        db_session.add(Organization(id="test_org", name="Test Org", owner_uid="dev-user"))
+        db_session.commit()
         for path in ("inventory", "lifecycle", "exposure"):
             assert client.get(f"/api/v1/technology/{path}/test_org").status_code == 200
 

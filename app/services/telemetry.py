@@ -334,7 +334,9 @@ class TelemetryVerificationService:
             "processed_at": now.isoformat(),
         }
 
-    def process_siem_event(self, payload: SIEMEventPayload) -> VerificationResponse:
+    def process_siem_event(
+        self, payload: SIEMEventPayload, organization_id: Optional[str] = None
+    ) -> VerificationResponse:
         """Process a single SIEM event and update finding provenance.
 
         Steps:
@@ -372,7 +374,7 @@ class TelemetryVerificationService:
         evidence_hash = self._compute_evidence_hash(payload)
 
         # ── Step 3: Find matching finding ──────────────────────────────
-        finding, match_method = self._match_finding(payload)
+        finding, match_method = self._match_finding(payload, organization_id)
 
         if not finding:
             logger.warning(
@@ -459,7 +461,9 @@ class TelemetryVerificationService:
             message=f"Finding '{finding.title}' verified via {payload.source} (match: {match_method}).",
         )
 
-    def _match_finding(self, payload: SIEMEventPayload) -> Tuple[Optional[Finding], str]:
+    def _match_finding(
+        self, payload: SIEMEventPayload, organization_id: Optional[str] = None
+    ) -> Tuple[Optional[Finding], str]:
         """Match a SIEM event to a Finding via multiple strategies.
 
         Strategy order:
@@ -470,10 +474,20 @@ class TelemetryVerificationService:
         Returns:
             (Finding or None, match_method_description)
         """
+        def findings():
+            # With an organization (API-key callers), only its own findings match.
+            query = self._db.query(Finding)
+            if organization_id:
+                from app.models.assessment import Assessment
+                query = query.join(Assessment, Finding.assessment_id == Assessment.id).filter(
+                    Assessment.organization_id == organization_id
+                )
+            return query
+
         # Strategy 1: Direct finding_rule_id match
         if payload.finding_rule_id:
             finding = (
-                self._db.query(Finding)
+                findings()
                 .filter(
                     Finding.nist_category == payload.finding_rule_id,
                     Finding.status.notin_(["resolved", "accepted"]),
@@ -492,7 +506,7 @@ class TelemetryVerificationService:
                     .first()
                 )
                 if mapping:
-                    finding = self._db.query(Finding).filter(Finding.id == mapping.finding_id).first()
+                    finding = findings().filter(Finding.id == mapping.finding_id).first()
                     if finding:
                         return finding, f"framework_registry:{mapping.id}"
             except Exception:
@@ -500,7 +514,7 @@ class TelemetryVerificationService:
 
         # Strategy 3: NIST category prefix match
         finding = (
-            self._db.query(Finding)
+            findings()
             .filter(
                 Finding.nist_category.ilike(f"%{payload.rule_id}%"),
                 Finding.status.notin_(["resolved", "accepted"]),

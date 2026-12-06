@@ -52,31 +52,25 @@ ROLE_PERMISSIONS: Dict[Role, List[str]] = {
 }
 
 
+def _roles_for(user: User) -> List[Role]:
+    """Roles of ``user``.
+
+    There is no role source yet (no token claims, no membership table), so a
+    signed-in user is a member. A role is never read from the email text: anyone
+    can sign up as ``admin@...``. The local development user is an admin.
+    """
+    from app.core.config import settings
+    if not settings.is_auth_required and user.uid.startswith(("dev-", "mock-")):
+        return [Role.org_admin]
+    return [Role.org_member]
+
+
 def require_role(required_roles: List[Role]) -> Callable:
     """Dependency to enforce that current user has one of the required roles."""
 
     async def role_checker(user: User = Depends(require_auth)) -> User:
-        # In a real environment, roles would be extracted from JWT claims
-        # or queried from the database based on user.uid.
-        # For this foundation, we mock it by inspecting the email or assuming
-        # dev users are org_admins.
-        
-        user_roles = []
-        if getattr(user, "email", None):
-            email = user.email.lower()
-            if "admin" in email:
-                user_roles.append(Role.org_admin)
-            elif "auditor" in email:
-                user_roles.append(Role.auditor)
-            else:
-                user_roles.append(Role.org_member)
-        else:
-            # Default mock logic
-            if user.uid.startswith("dev-") or user.uid.startswith("mock-"):
-                user_roles.append(Role.org_admin)
-            else:
-                user_roles.append(Role.org_member)
-        
+        user_roles = _roles_for(user)
+
         has_required_role = any(role in user_roles for role in required_roles)
         
         if not has_required_role:
@@ -96,22 +90,7 @@ def require_permission(permission: str) -> Callable:
     """Dependency to enforce that current user has a specific permission."""
 
     async def permission_checker(user: User = Depends(require_auth)) -> User:
-        # Same role extraction as require_role
-        user_roles = []
-        if getattr(user, "email", None):
-            email = user.email.lower()
-            if "admin" in email:
-                user_roles.append(Role.org_admin)
-            elif "auditor" in email:
-                user_roles.append(Role.auditor)
-            else:
-                user_roles.append(Role.org_member)
-        else:
-            if user.uid.startswith("dev-") or user.uid.startswith("mock-"):
-                user_roles.append(Role.org_admin)
-            else:
-                user_roles.append(Role.org_member)
-        
+        user_roles = _roles_for(user)
         user.roles = user_roles
         
         # Check if any of the user's roles has the required permission

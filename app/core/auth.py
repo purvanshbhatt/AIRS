@@ -95,9 +95,10 @@ def verify_firebase_token(token: str) -> dict:
             "name": decoded.get("name"),
         }
     except ImportError:
-        # Firebase Admin not installed
-        if settings.is_prod:
-            logger.error("Firebase Admin SDK not installed in production — cannot verify tokens.")
+        # Firebase Admin not installed. Mock auth is for a developer's machine only:
+        # standby deployments are reachable from the internet too.
+        if not settings.is_local:
+            logger.error("Firebase Admin SDK not installed outside local — cannot verify tokens.")
             raise _create_auth_error(
                 "AUTH_CONFIG_ERROR",
                 "Authentication service unavailable. Contact administrator.",

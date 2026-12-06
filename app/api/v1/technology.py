@@ -22,8 +22,7 @@ async def get_technology_inventory(
     Returns the enriched technology inventory for a given organization,
     including lifecycle and vulnerability signals.
     """
-    # In a real app we would verify the user has access to org_id here
-    # 404 handled if no org/empty, but for now we just return orchestrator results
+    _authorize(db, org_id, user)
     orchestrator = TechnologyIntelligenceOrchestrator(db, org_id)
     inventory = await orchestrator.get_technology_inventory()
     return inventory
@@ -37,6 +36,7 @@ async def get_technology_lifecycle(
     """
     Returns detailed lifecycle analysis for all tech stack items in the org.
     """
+    _authorize(db, org_id, user)
     items = db.query(TechStackItem).filter(TechStackItem.org_id == org_id).all()
     
     lifecycle_service = LifecycleAnalysisService(db)
@@ -67,6 +67,7 @@ async def get_technology_exposure(
     """
     Returns a flattened list of all exposures (vulnerabilities) linked to the tech stack.
     """
+    _authorize(db, org_id, user)
     items = db.query(TechStackItem).filter(TechStackItem.org_id == org_id).all()
     cve_service = CVEEnrichmentService(db, org_id)
     

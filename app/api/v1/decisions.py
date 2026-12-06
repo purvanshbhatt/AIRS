@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path
 from typing import List, Dict, Any
 from sqlalchemy.orm import Session
 from app.db.database import get_db
-from app.core.auth import require_auth
+from app.core.auth import require_auth, require_org_access
 from app.schemas.decision import ProjectReadinessRequest, ProjectReadinessResponse, RecommendedAction, DecisionAction
 from app.api.v1.readiness import _placeholder_scoring_inputs
 from app.services.decision_engine import project_readiness
@@ -55,6 +55,7 @@ def get_recommended_actions(
     """
     Returns a prioritized list of recommended actions that would increase readiness score.
     """
+    require_org_access(db, user, org_id)
     state = _get_current_state(db, org_id)
     recommendations = []
     
@@ -108,6 +109,7 @@ def project_decisions(
     """
     Projects the readiness score given a set of hypothetical actions.
     """
+    require_org_access(db, user, org_id)
     state = _get_current_state(db, org_id)
     
     actions = [a.model_dump() for a in request.actions]
