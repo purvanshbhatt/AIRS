@@ -3,7 +3,13 @@ Date: 2026-11-16
 Status: Daily Backup Snapshot & Remote Backup Branch Synchronization Verified (backup, daily-sync, backup-sync synchronized with staging at cd264ef; workflow & test harness green)
 
 ## Recent Actions
-- 2026-12-06 Security audit fixes (code only, not deployed):
+- 2026-12-08 API deployed to staging and production from commit `d4665f0`:
+  - Production `airs-api` revision `airs-api-00103-cg7`, staging `airs-api-staging` revision `airs-api-staging-00089-jbn`, both with 1 GiB memory. Deployed with `scripts/deploy_cloud_run.sh` from a clean worktree, staging first. Previous production revision: `airs-api-00102-hlp` (code of 6 Nov).
+  - `Dockerfile`: `pip wheel` no longer uses `--no-deps`. The first build failed because `httpx 0.29.0` and `firebase-admin 7.8.0` (pins `httpx==0.28.1`) were resolved separately.
+  - Checked on both hosts: `/health` 200, wrongly signed telemetry webhook 503 (401 before), `POST /api/v1/contact` with `{}` 422 (404 before), guarded `{org_id}` routes 401 without a token, no errors or out-of-memory kills in the logs. Nothing behind a login was checked.
+  - Production loads 44 organizations at startup instead of 82: documents written under the other environment's key are skipped, not shown as "Encrypted Organization (Key Missing)".
+  - Found, not fixed: contact, pilot-request and enterprise-lead submissions are written only to `pilot_requests` in the per-instance SQLite cache. The table is not in the durable mirror and no route reads it, so they are lost at the next cold start.
+- 2026-12-06 Security audit fixes (deployed 2026-12-08):
   - Telemetry webhook secret moved from a literal in the source to `WEBHOOK_SECRET`; the route answers 503 when it is unset.
   - Ownership checks (`require_org_access`, or `_authorize` in `technology.py`) on the `{org_id}` routes of continuous scoring, mobile, simulations, decisions, policies and the three legacy technology routes. Control verification uses the caller's own organization.
   - Webhook delivery validates the URL on every send with the website check's public-address rule. An API key only writes telemetry for its own organization. Stripe events need a signature outside local. Roles are not read from the email. Mock auth is local only.

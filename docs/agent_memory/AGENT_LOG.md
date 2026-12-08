@@ -3466,3 +3466,32 @@ Affected Teams:
 * Backend
 * Frontend
 * DevOps
+
+---
+
+Date: 2026-12-08
+Agent: Claude Code (Fable 5.2)
+Task: Deploy the API with the 6 December security fixes.
+Changes Made:
+* Deployed commit `d4665f0` with `scripts/deploy_cloud_run.sh`, from a clean worktree, to staging first and then to production. Both services now have 1 GiB memory.
+* `Dockerfile`: `pip wheel` no longer uses `--no-deps`, so the image build resolves one consistent dependency set.
+Files Modified:
+* Dockerfile
+* docs/HANDOFF.md, docs/agent_memory/ACTIVE_CONTEXT.md, docs/agent_memory/DEVOPS_STATE.md
+Dependencies Created/Updated:
+* None declared. The new images were built with the newest releases the unpinned `requirements.txt` allows (for example FastAPI 0.165.2, SQLAlchemy 2.1.10, cryptography 51.0.1, httpx 0.28.1).
+Verification:
+* The first staging build failed: `httpx 0.29.0` against `firebase-admin 7.8.0`, which pins `httpx==0.28.1`. Fixed in the Dockerfile, then both builds passed.
+* Production revision `airs-api-00103-cg7` and staging revision `airs-api-staging-00089-jbn` serve 100 percent of traffic.
+* On both hosts: `/health` 200; wrongly signed `POST /api/external/telemetry/webhook` 503 (401 before the deploy); `POST /api/v1/contact` with `{}` 422 (404 before); seven guarded `{org_id}` routes 401 without a token and with a junk token; no errors or out-of-memory kills in the logs.
+* Production loads 44 organizations at startup, the old revision loaded 82. The difference is documents this environment cannot decrypt, which are now skipped.
+* Not checked: anything behind a login, a real contact submission, the site.
+Business Impact:
+* The security fixes and the contact route are live. Leads are still not durable: `pilot_requests` exists only in the per-instance SQLite cache.
+Next Recommended Task:
+* Add `pilot_requests` to the durable mirror and give the owner a way to read leads. Then deploy the site.
+Blocked By:
+* Owner: decision on the lead storage fix and the site deploy.
+Affected Teams:
+* Backend
+* DevOps
