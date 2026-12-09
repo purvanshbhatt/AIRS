@@ -3524,3 +3524,32 @@ Blocked By:
 Affected Teams:
 * Backend
 * DevOps
+
+---
+
+Date: 2026-12-09
+Agent: Claude Code (Fable 5.2)
+Task: Close the product gaps named in an investor-fit review: add an inline, deterministic control for agent tool calls.
+Changes Made:
+* New standalone folder `resilai-guard/`: a stdio proxy between an MCP client and one MCP server. Fixed rules decide every `tools/call` (allow, deny, approve through a hook command). Tool definitions are pinned by hash on first sight; poisoned or changed definitions are hidden and their calls refused. Responses with instruction-override text are quarantined. Each run writes an HMAC-chained JSONL log, checked with `resilai-guard verify`.
+* `resilai-guard harden` lists a live server's tools, writes a default-deny policy (tools classified by name, findings labelled OWASP Agentic ASI01, ASI02, ASI04, ASI05) and replays probes against it. `--policy FILE` retests an edited policy and exits 1 on an open path.
+* `bench.py` measures the round trip of one call direct and through the proxy.
+Files Modified:
+* resilai-guard/resilai_guard.py, resilai-guard/test_resilai_guard.py, resilai-guard/bench.py, resilai-guard/pyproject.toml, resilai-guard/README.md
+* docs/HANDOFF.md, docs/agent_memory/ACTIVE_CONTEXT.md
+Dependencies Created/Updated:
+* None in `requirements.txt`. The folder's own `pyproject.toml` needs PyYAML.
+Verification:
+* `python3 -m pytest resilai-guard`: 14 passed, including the proxy end to end over stdio against a fake server and a duplicate-key request.
+* `bench.py` on the development laptop: 0.043 ms per call direct, 0.143 ms through the proxy (p99 0.407 ms); the proxy adds 0.10 ms at the median.
+* Not checked: a real MCP server, a real client (Claude Desktop, Cursor), Windows, HTTP transport (not supported). The backend suite was not rerun; no file under `app/` changed.
+Business Impact:
+* The review's claims did not match the code: the Logic Firewall is nine fixed patterns used only by its demo route, "MCP" in `app/` is the Splunk client, and no Garak, PyRIT or Promptfoo code exists here or in TrustCore. The guard is the first inline control in the repo.
+* Its response scan is four phrase patterns. It will score badly on a public prompt-injection dataset; the defensible claim is deterministic control of tool calls, not injection detection.
+* Nothing is published: no PyPI release, no separate repository, no launch, no outreach.
+Next Recommended Task:
+* Run the guard in front of a real MCP server from a real client, on Linux and Windows.
+Blocked By:
+* Owner: licence for the folder (the repo is AGPL-3.0), whether it gets its own repository, and whether the public positioning changes (`PRODUCT_MOAT.md` is unchanged).
+Affected Teams:
+* Backend

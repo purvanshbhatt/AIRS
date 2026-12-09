@@ -3,6 +3,12 @@ Date: 2026-11-16
 Status: Daily Backup Snapshot & Remote Backup Branch Synchronization Verified (backup, daily-sync, backup-sync synchronized with staging at cd264ef; workflow & test harness green)
 
 ## Recent Actions
+- 2026-12-09 `resilai-guard` added (code only, nothing published):
+  - New standalone folder `resilai-guard/`: a stdio proxy between an MCP client and one MCP server. Fixed rules decide every `tools/call` (allow, deny, approve through a hook command); tool definitions are pinned by hash; poisoned or changed definitions are hidden and refused; responses with instruction-override text are quarantined; each run writes an HMAC-chained JSONL log. It imports nothing from `app/`.
+  - `resilai-guard harden` lists a live server's tools, writes a default-deny policy (classified by tool name, labelled OWASP Agentic ASI01, ASI02, ASI04, ASI05) and replays probes against it; `--policy` retests an edited policy.
+  - Measured with `resilai-guard/bench.py`: the proxy adds 0.10 ms at the median per call. Tests: 14 passed.
+  - Asked for by the owner to close the gaps of an investor-fit review. Checked first: the Logic Firewall is nine fixed patterns used only by its demo route; "MCP" in `app/` is the Splunk client; no Garak, PyRIT or Promptfoo code exists in this repo or in TrustCore.
+  - Open for the owner: licence (the repo is AGPL-3.0), own repository, public positioning (`PRODUCT_MOAT.md` unchanged). Never run against a real MCP server or client.
 - 2026-12-09 Lead storage fixed (commit `0809fff`, on staging, not in production):
   - `pilot_requests` added to the durable mirror (`app/db/durable_mirror.py`). Contact, pilot-request and enterprise-lead submissions are copied to Firestore on commit and restored at startup. Test: `test_inbound_lead_survives_a_restart` in `tests/test_durable_mirror.py`.
   - Staging `airs-api-staging` revision `airs-api-staging-00092-w52`. Checked there: a synthetic inquiry got 201, its document appeared in `staging_mirror_pilot_requests`, and after a forced restart the startup log showed `'pilot_requests': 1` restored. The probe lead is still in that collection.
