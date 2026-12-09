@@ -65,6 +65,9 @@ MIRROR_SPECS: List[MirrorSpec] = [
     # Registered when the vulnerability-intelligence models exist.
     MirrorSpec("tech_web_assets"),
     MirrorSpec("web_assets"),
+    # Inbound leads (contact form, pilot request, enterprise pilot). No route
+    # reads them: the owner reads this collection in the Firebase console.
+    MirrorSpec("pilot_requests"),
 ]
 
 _registered = False

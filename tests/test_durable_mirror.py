@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.db import durable_mirror as dm
 from app.models.connector import Connector
 from app.models.organization import Organization
+from app.models.pilot_request import PilotRequest
 from app.models.telemetry_event import TelemetryEvent
 
 
@@ -149,6 +150,27 @@ def test_restore_brings_rows_back_and_does_not_remirror(db_session, mirror):
     assert db_session.query(Connector).get(cid).status == "active"
     assert db_session.query(TelemetryEvent).get(eid).source_event_id == "e1"
     assert snapshot() == writes_before
+
+
+@pytest.mark.parametrize("path, body", [
+    ("/api/v1/contact", {"email": "owner@msp.example", "company": "Northside IT"}),
+    ("/api/pilot-request", {"company_name": "Northside IT", "team_size": "11-50", "email": "owner@msp.example"}),
+    ("/api/v1/pilot-leads", {"company_name": "Northside IT", "contact_name": "Owner", "email": "owner@msp.example"}),
+])
+def test_inbound_lead_survives_a_restart(client, db_session, mirror, path, body):
+    response = client.post(path, json=body)
+    assert response.status_code == 201, response.text
+    lead_id = response.json()["id"]
+    assert mirror.collections[dm.collection_name("pilot_requests")][lead_id]["email"] == "owner@msp.example"
+
+    # Cold start: the SQL cache is empty, Firestore still has the lead.
+    db_session.query(PilotRequest).delete()
+    db_session.commit()
+    assert db_session.get(PilotRequest, lead_id) is None
+
+    assert dm.restore_from_mirror(db_session).get("pilot_requests") == 1
+    restored = db_session.get(PilotRequest, lead_id)
+    assert restored.email == "owner@msp.example" and restored.company_name == "Northside IT"
 
 
 def test_collections_are_namespaced_per_environment():
