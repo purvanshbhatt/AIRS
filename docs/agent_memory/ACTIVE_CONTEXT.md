@@ -3,6 +3,10 @@ Date: 2026-11-16
 Status: Daily Backup Snapshot & Remote Backup Branch Synchronization Verified (backup, daily-sync, backup-sync synchronized with staging at cd264ef; workflow & test harness green)
 
 ## Recent Actions
+- 2026-12-09 Lead storage fixed (commit `0809fff`, on staging, not in production):
+  - `pilot_requests` added to the durable mirror (`app/db/durable_mirror.py`). Contact, pilot-request and enterprise-lead submissions are copied to Firestore on commit and restored at startup. Test: `test_inbound_lead_survives_a_restart` in `tests/test_durable_mirror.py`.
+  - Staging `airs-api-staging` revision `airs-api-staging-00092-w52`. Checked there: a synthetic inquiry got 201, its document appeared in `staging_mirror_pilot_requests`, and after a forced restart the startup log showed `'pilot_requests': 1` restored. The probe lead is still in that collection.
+  - No route or notification reads leads; the owner reads the collection in the Firebase console.
 - 2026-12-08 API deployed to staging and production from commit `d4665f0`:
   - Production `airs-api` revision `airs-api-00103-cg7`, staging `airs-api-staging` revision `airs-api-staging-00089-jbn`, both with 1 GiB memory. Deployed with `scripts/deploy_cloud_run.sh` from a clean worktree, staging first. Previous production revision: `airs-api-00102-hlp` (code of 6 Nov).
   - `Dockerfile`: `pip wheel` no longer uses `--no-deps`. The first build failed because `httpx 0.29.0` and `firebase-admin 7.8.0` (pins `httpx==0.28.1`) were resolved separately.

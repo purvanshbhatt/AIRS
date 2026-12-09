@@ -13,7 +13,7 @@ Container Registries:
 Deployment & DR Infrastructure:
 - Container Specification: `Dockerfile` (Multi-stage python:3.11-slim, non-root resilai user)
 - GCP Cloud Run Deploy: `scripts/deploy_cloud_run.sh` / `scripts/deploy_cloud_run.ps1`
-- Last API deploy: 2026-12-08, commit `d4665f0`, `MEMORY=1Gi` on both services (production `airs-api-00103-cg7`, staging `airs-api-staging-00089-jbn`). `boto3` needs more than 512 MiB. Deploy from a clean worktree: `.gcloudignore` does not exclude `.env` or untracked local folders.
+- Last API deploys, `MEMORY=1Gi` on both services: production 2026-12-08, commit `d4665f0`, revision `airs-api-00103-cg7`; staging 2026-12-09, commit `0809fff`, revision `airs-api-staging-00092-w52`. `boto3` needs more than 512 MiB. Deploy from a clean worktree: `.gcloudignore` does not exclude `.env` or untracked local folders.
 - Image build resolves all requirements together (`pip wheel` without `--no-deps`). `requirements.txt` has no upper bounds, so each build takes the newest releases.
 - AWS App Runner Spec: `aws/apprunner.yaml`
 - AWS ECR Deployment Script: `aws/ecr_deploy.sh`

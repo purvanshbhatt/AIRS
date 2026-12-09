@@ -3495,3 +3495,32 @@ Blocked By:
 Affected Teams:
 * Backend
 * DevOps
+
+---
+
+Date: 2026-12-09
+Agent: Claude Code (Fable 5.2)
+Task: Keep contact and pilot submissions across restarts.
+Changes Made:
+* `pilot_requests` added to the durable mirror, so the contact, pilot-request and enterprise-lead routes copy each lead to Firestore on commit and the row is restored at startup.
+* Deployed commit `0809fff` to staging only.
+Files Modified:
+* app/db/durable_mirror.py
+* tests/test_durable_mirror.py
+* docs/HANDOFF.md, docs/agent_memory/ACTIVE_CONTEXT.md, docs/agent_memory/DEVOPS_STATE.md
+Dependencies Created/Updated:
+* None.
+Verification:
+* Backend: 1893 passed, 1 failed, 5 skipped. The failure is the known 403-vs-404 cross-tenant contract test. New test `test_inbound_lead_survives_a_restart`, one case per lead route.
+* Staging: a synthetic inquiry to `POST /api/v1/contact` got 201; its document was read back from `staging_mirror_pilot_requests`; after a forced restart the startup log showed `Durable mirror restored: {..., 'pilot_requests': 1}`. The restart was forced with a temporary service label, removed afterwards (revision `airs-api-staging-00092-w52`).
+* Not checked: production, the site.
+Business Impact:
+* Until the API is deployed to production, production still loses each lead at the next cold start.
+* Leads are stored in plain text in Firestore, like the other mirrored tables. No route or notification reads them.
+Next Recommended Task:
+* Deploy the API to production. Then give the owner a way to see new leads.
+Blocked By:
+* Owner: go-ahead for the production deploy.
+Affected Teams:
+* Backend
+* DevOps
