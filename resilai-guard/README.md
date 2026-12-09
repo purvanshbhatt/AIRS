@@ -2,7 +2,7 @@
 
 A deterministic policy proxy for MCP servers. It sits between an MCP client (Claude Desktop, Cursor, Claude Code, or any other stdio client) and one MCP server, and decides every tool call with fixed rules. No model takes part in a decision, so the same call always gets the same answer and every answer can be explained.
 
-Status: 0.1.0. stdio transport only. Not published to PyPI. Tested against a fake server only (see Limits).
+Status: 0.1.0. stdio transport only. Not published to PyPI. Tested against a fake server and in front of one real MCP server (graphify 1.22.0, Linux). Not yet tried from a desktop client or on Windows (see Limits).
 
 ## What it does
 
