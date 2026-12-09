@@ -3542,7 +3542,8 @@ Dependencies Created/Updated:
 Verification:
 * `python3 -m pytest resilai-guard`: 14 passed, including the proxy end to end over stdio against a fake server and a duplicate-key request.
 * `bench.py` on the development laptop: 0.043 ms per call direct, 0.143 ms through the proxy (p99 0.407 ms); the proxy adds 0.10 ms at the median.
-* Not checked: a real MCP server, a real client (Claude Desktop, Cursor), Windows, HTTP transport (not supported). The backend suite was not rerun; no file under `app/` changed.
+* In front of one real MCP server (graphify 1.22.0, Linux): handshake, tool list of 10, `harden` (14 probes blocked), one allowed call answered, one unlisted call refused, both logs verified.
+* Not checked: a real client (Claude Desktop, Cursor), a server with write tools, Windows, HTTP transport (not supported). The backend suite was not rerun; no file under `app/` changed.
 Business Impact:
 * The review's claims did not match the code: the Logic Firewall is nine fixed patterns used only by its demo route, "MCP" in `app/` is the Splunk client, and no Garak, PyRIT or Promptfoo code exists here or in TrustCore. The guard is the first inline control in the repo.
 * Its response scan is four phrase patterns. It will score badly on a public prompt-injection dataset; the defensible claim is deterministic control of tool calls, not injection detection.
