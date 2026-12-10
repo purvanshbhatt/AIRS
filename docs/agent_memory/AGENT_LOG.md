@@ -3592,7 +3592,7 @@ Changes Made:
 * `.github/workflows/release.yml`: the Python heredoc inside a `run` block was not indented, so the file was invalid YAML. `.github/workflows/ci.yml`: `hashFiles()` in a job-level `if` is not allowed. GitHub rejected both files on every push.
 * Production API: revision `airs-api-00115-tew` runs the image staging has run since 9 Dec (built from `0809fff`). Deployed with no traffic and a `candidate` tag, checked, then given all traffic. No rebuild, no change to environment variables.
 * Production site: built from commit `7f890f7` in a clean worktree, rendered on the local Firebase emulator, uploaded to preview channel `vc-check`, then cloned to live.
-* `main` merged up to `staging` (one conflict, `frontend/src/pages/Landing.tsx`; staging's version taken, since staging already carries main's landing commit as `cf9d062`).
+* Prepared the merge of `staging` into `main` as a pull request from branch `merge/staging-into-main` (one conflict, `frontend/src/pages/Landing.tsx`; staging's version taken, since staging already carries main's landing commit as `cf9d062`). Not merged: a direct push to `main` was not permitted in the session, so the owner decides.
 Files Modified:
 * README.md, .github/workflows/ci.yml, .github/workflows/release.yml
 * docs/HANDOFF.md, docs/agent_memory/ACTIVE_CONTEXT.md, docs/agent_memory/DEVOPS_STATE.md
@@ -3605,7 +3605,7 @@ Verification:
 * Not checked: anything behind a login, a real contact submission in production, the demo and staging sites (not redeployed).
 Business Impact:
 * The live site no longer loses contact-form leads at a cold start, shows an error when a message cannot be stored, and carries the sample-data tag and the replaced video.
-* The repository's default branch shows the current code and licence, and commits no longer show failed runs.
+* Commits no longer show failed runs. The default branch shows the current code and licence only once the pull request is merged.
 Next Recommended Task:
 * Give the owner a way to see new leads. Set the GitHub description and website link.
 Blocked By:
