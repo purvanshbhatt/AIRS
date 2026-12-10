@@ -3,6 +3,7 @@ Date: 2026-11-16
 Status: Daily Backup Snapshot & Remote Backup Branch Synchronization Verified (backup, daily-sync, backup-sync synchronized with staging at cd264ef; workflow & test harness green)
 
 ## Recent Actions
+- 2026-12-10 `resilai-guard/` licensed Apache-2.0 (owner's choice): `LICENSE` in the folder, SPDX `license` and `license-files` in its `pyproject.toml` (setuptools 77 or newer), an SPDX line in `resilai_guard.py`. The rest of the repo stays AGPL-3.0. Open: the root `README.md` says "Proprietary" while the root `LICENSE` is AGPL-3.0. Still nothing published.
 - 2026-12-09 `resilai-guard` added (code only, nothing published):
   - New standalone folder `resilai-guard/`: a stdio proxy between an MCP client and one MCP server. Fixed rules decide every `tools/call` (allow, deny, approve through a hook command); tool definitions are pinned by hash; poisoned or changed definitions are hidden and refused; responses with instruction-override text are quarantined; each run writes an HMAC-chained JSONL log. It imports nothing from `app/`.
   - `resilai-guard harden` lists a live server's tools, writes a default-deny policy (classified by tool name, labelled OWASP Agentic ASI01, ASI02, ASI04, ASI05) and replays probes against it; `--policy` retests an edited policy.

@@ -97,3 +97,7 @@ Measured on one laptop on 2026-12-09 (Linux, Python 3.14, 5000 calls, a Python e
 - An approval hook blocks the other calls to the same server while it waits.
 - Of the OWASP agentic list, ASI03 and ASI06 to ASI10 are not addressed.
 - The MCP specification revision assumed is 2025-06-18. JSON-RPC batches are refused in both directions.
+
+## Licence
+
+Apache-2.0, see `LICENSE` in this folder. It applies to the `resilai-guard/` folder only. The rest of the repository is under the AGPL-3.0 licence in the repository root.

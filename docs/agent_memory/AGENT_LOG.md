@@ -3554,3 +3554,30 @@ Blocked By:
 * Owner: licence for the folder (the repo is AGPL-3.0), whether it gets its own repository, and whether the public positioning changes (`PRODUCT_MOAT.md` is unchanged).
 Affected Teams:
 * Backend
+
+---
+
+Date: 2026-12-10
+Agent: Claude Code (Fable 5.2)
+Task: Give `resilai-guard` the licence that suits a startup best (the owner left the choice to the agent).
+Changes Made:
+* `resilai-guard/` is now Apache-2.0: a permissive licence with an explicit patent grant, which company open-source policies accept; AGPL is commonly banned by such policies and would block drop-in adoption. The rest of the repository stays AGPL-3.0.
+* `resilai-guard/LICENSE` is the unmodified Apache-2.0 text (SHA-256 `cfc7749b...523d30`). `pyproject.toml` carries `license = "Apache-2.0"` and `license-files`, and its build floor is setuptools 77, which the SPDX string form needs. `resilai_guard.py` starts with an SPDX line.
+Files Modified:
+* resilai-guard/LICENSE, resilai-guard/pyproject.toml, resilai-guard/README.md, resilai-guard/resilai_guard.py
+* docs/HANDOFF.md, docs/agent_memory/ACTIVE_CONTEXT.md
+Dependencies Created/Updated:
+* Build requirement of the folder only: setuptools 77 or newer (was 68).
+Verification:
+* `python3 -m pytest resilai-guard`: 14 passed.
+* A wheel built from a copy of the folder shows `License-Expression: Apache-2.0` and ships `licenses/LICENSE`.
+* Not checked: legal review. The folder holds only code written for the owner and depends on PyYAML (MIT).
+Business Impact:
+* The guard can be adopted inside companies that ban AGPL tools. A competitor may also reuse it; that is the cost of a permissive licence.
+* Found in passing: the root `README.md` says "Proprietary, all rights reserved" and the root `LICENSE` is AGPL-3.0. One of them is wrong, and a reviewer will see it.
+Next Recommended Task:
+* Run the guard from a real client (Claude Desktop or Cursor) in front of a server with write tools, on Windows too.
+Blocked By:
+* Owner: which statement about the main repository's licence is true, whether the guard gets its own repository, and whether the public positioning changes.
+Affected Teams:
+* Backend

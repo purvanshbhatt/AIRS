@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """resilai-guard: deterministic policy proxy for MCP servers (stdio transport).
 
     resilai-guard [--policy policy.yaml] -- <mcp server command ...>
