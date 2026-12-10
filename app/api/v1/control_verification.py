@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Any
 
 from app.db.database import get_db
-from app.core.auth import require_auth, User
+from app.core.auth import require_auth, User, get_user_org_id
 from app.services.control_verification import VerificationService
 from app.schemas.control_verification import (
     TelemetryIngestRequest,
@@ -16,10 +16,9 @@ router = APIRouter()
 
 
 def get_verification_service(db: Session, user: User) -> VerificationService:
-    # Assuming organization_id is accessible via user's context; 
-    # for now we use user.organization_id if available, otherwise fallback to a default or require it.
-    org_id = getattr(user, "organization_id", "default_org")
-    return VerificationService(db, org_id)
+    # The caller's own organization: a shared fallback id let every user read
+    # and overwrite the same verification rows.
+    return VerificationService(db, get_user_org_id(user, db))
 
 
 @router.get("/summary", response_model=VerificationSummaryResponse)

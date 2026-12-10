@@ -24,6 +24,8 @@ import {
   FileBarChart,
   X,
   Bot,
+  Network,
+  ClipboardCheck,
 } from 'lucide-react';
 
 interface NavItem {
@@ -45,7 +47,13 @@ export interface AppSidebarProps {
 export function AppSidebar({ mobile = false, onClose }: AppSidebarProps = {}) {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  const { orgName, isDemo } = useActiveOrg();
+  const { orgName, isDemo, org, orgId } = useActiveOrg();
+  const industryKey = (org?.industry || (orgId || '').replace(/-/g, ' ')).toLowerCase();
+  const readinessLabel = /legal|law|cole|lex/.test(industryKey)
+    ? 'Legal Practice Readiness'
+    : /health|clinic|medical|dental/.test(industryKey)
+      ? 'Healthcare Readiness'
+      : 'Incident Readiness';
 
   const l1Group: NavGroup = {
     label: 'L1: Executive Briefing',
@@ -69,8 +77,10 @@ export function AppSidebar({ mobile = false, onClose }: AppSidebarProps = {}) {
     items: [
       { label: 'Operations Center', icon: Layers, path: '/operations' },
       { label: '48-Hour Agent Audit', icon: Bot, path: '/agent-audit' },
-      { label: 'Tech Stack & Inventory', icon: Cpu, path: '/technology/intelligence' },
+      { label: 'Network Map', icon: Network, path: '/network' },
+      { label: 'Software Watch', icon: Cpu, path: '/technology/intelligence' },
       { label: 'Reports', icon: FileBarChart, path: '/reports' },
+      { label: 'Insurance Answers', icon: ClipboardCheck, path: '/questionnaires/insurance' },
       { label: 'Connectors', icon: Plug, path: '/connectors' },
       { label: 'Telemetry & Evidence', icon: Activity, path: '/activity' },
       { label: 'Audit Calendar', icon: CalendarDays, path: '/audit' },
@@ -133,7 +143,7 @@ export function AppSidebar({ mobile = false, onClose }: AppSidebarProps = {}) {
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-on-surface-variant font-medium">Healthcare Readiness</p>
+            <p className="text-[11px] text-on-surface-variant font-medium">{readinessLabel}</p>
           </div>
         </Link>
 

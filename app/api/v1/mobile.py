@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 
-from app.core.auth import User, require_role, Role
+from app.core.auth import User, require_role, Role, require_org_access
 from app.db.database import get_db
 from app.models.organization import Organization
 from app.models.score_snapshot import ScoreSnapshot
@@ -28,16 +28,6 @@ router = APIRouter(prefix="/mobile", tags=["mobile"])
 mobile_member = require_role([Role.org_admin, Role.org_member, Role.auditor])
 
 
-def get_org_or_404(db: Session, org_id: str) -> Organization:
-    org = db.query(Organization).filter(Organization.id == org_id).first()
-    if not org:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Organization not found",
-        )
-    return org
-
-
 @router.get(
     "/dashboard/{org_id}",
     summary="Compact Executive Summary",
@@ -49,7 +39,7 @@ async def get_mobile_dashboard(
     user: User = Depends(mobile_member),
 ):
     """Return an aggregated executive summary for the mobile dashboard."""
-    get_org_or_404(db, org_id)
+    require_org_access(db, user, org_id)
 
     # 1. Get latest score
     latest_score = db.query(ScoreSnapshot).filter(
@@ -102,7 +92,7 @@ async def get_mobile_score_trend(
     user: User = Depends(mobile_member),
 ):
     """Return historical scores for sparkline rendering."""
-    get_org_or_404(db, org_id)
+    require_org_access(db, user, org_id)
     cutoff = datetime.now(timezone.utc) - timedelta(days=days)
 
     snapshots = db.query(ScoreSnapshot).filter(
@@ -140,7 +130,7 @@ async def get_mobile_simulations(
     user: User = Depends(mobile_member),
 ):
     """Return the most recent threat simulation runs."""
-    get_org_or_404(db, org_id)
+    require_org_access(db, user, org_id)
 
     sims = db.query(SimulationResult).filter(
         SimulationResult.org_id == org_id
@@ -173,7 +163,7 @@ async def get_mobile_alerts(
     user: User = Depends(mobile_member),
 ):
     """Return recent policy violations as mobile alerts."""
-    get_org_or_404(db, org_id)
+    require_org_access(db, user, org_id)
 
     violations = db.query(PolicyEvaluationLog).filter(
         PolicyEvaluationLog.org_id == org_id,

@@ -80,6 +80,16 @@ async def _verify_auth(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid API key or insufficient scope (requires telemetry:write).",
             )
+        # A key belongs to one organization and may only write to that one.
+        try:
+            body_org = json.loads(await request.body()).get("organization_id")
+        except (ValueError, AttributeError):
+            body_org = None
+        if body_org != key.owner_org_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="API key does not belong to this organization.",
+            )
         return "api_key_verified"
 
     raise HTTPException(

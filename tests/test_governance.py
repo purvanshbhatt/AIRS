@@ -346,7 +346,16 @@ class TestComplianceEngineCombinations:
         assert "FedRAMP" in names
         # PII+EU → GDPR, NOT Privacy Framework
         assert "NIST Privacy Framework" not in names
-        assert len(fws) == 10
+        # An EU presence adds the EU and international frameworks to the ten above.
+        assert {
+            "EU AI Act (Regulation (EU) 2024/1689)",
+            "NIS2 Directive (EU) 2022/2555",
+            "DORA (Regulation (EU) 2022/2554)",
+            "ISO/IEC 27001",
+            "ISO/IEC 42001",
+        } <= set(names)
+        assert "NSA CNSA 2.0 (CNSS Policy 15)" in names
+        assert len(fws) == 16
 
     def test_empty_profile(self, db):
         """Entirely empty profile, non-tech industry → zero frameworks."""
@@ -370,7 +379,7 @@ class TestComplianceEngineCombinations:
         assert len(fws) == 3
 
     def test_dod_with_ai_gov_contractor(self, db):
-        """DoD + AI + GovCon → CMMC + 800-171 + AI RMF + FedRAMP."""
+        """DoD + AI + GovCon → CMMC + 800-171 + AI RMF + FedRAMP + CNSA 2.0."""
         org = _make_org(
             db,
             handles_dod_data=True,
@@ -384,7 +393,8 @@ class TestComplianceEngineCombinations:
         assert "NIST SP 800-171" in names
         assert "NIST AI RMF" in names
         assert "FedRAMP" in names
-        assert len(fws) == 4
+        assert "NSA CNSA 2.0 (CNSS Policy 15)" in names
+        assert len(fws) == 5
 
     def test_geo_regions_invalid_json(self, db):
         """Invalid geo_regions JSON → treated as empty, no GDPR."""

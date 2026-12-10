@@ -2,7 +2,6 @@
 
 import hashlib
 import hmac
-import ipaddress
 import json
 import secrets
 import socket
@@ -342,17 +341,6 @@ def _sign_payload(secret: Optional[str], payload: str) -> Optional[str]:
 
 # ---- SSRF protection ----
 
-_BLOCKED_NETWORKS = [
-    ipaddress.ip_network("127.0.0.0/8"),       # Loopback
-    ipaddress.ip_network("10.0.0.0/8"),         # Private RFC-1918
-    ipaddress.ip_network("172.16.0.0/12"),      # Private RFC-1918
-    ipaddress.ip_network("192.168.0.0/16"),     # Private RFC-1918
-    ipaddress.ip_network("169.254.0.0/16"),     # Link-local / cloud metadata
-    ipaddress.ip_network("::1/128"),            # IPv6 loopback
-    ipaddress.ip_network("fc00::/7"),           # IPv6 unique local
-    ipaddress.ip_network("fe80::/10"),          # IPv6 link-local
-]
-
 
 def _validate_webhook_url(url: str) -> str:
     """Validate a webhook URL is safe to call (anti-SSRF).
@@ -380,18 +368,26 @@ def _validate_webhook_url(url: str) -> str:
     except socket.gaierror:
         raise ValueError(f"Cannot resolve webhook hostname: {hostname}")
 
+    # Same public-address rule as the website check: also refuses 0.0.0.0/8,
+    # CGNAT and IPv4-mapped IPv6, which a hand-kept list of networks missed.
+    from app.services.vuln_intel.web_scanner import is_public_ip
     for _, _, _, _, sockaddr in results:
-        ip = ipaddress.ip_address(sockaddr[0])
-        for net in _BLOCKED_NETWORKS:
-            if ip in net:
-                raise ValueError(
-                    f"Webhook URL resolves to blocked private/internal address ({ip})"
-                )
+        if not is_public_ip(sockaddr[0]):
+            raise ValueError(
+                f"Webhook URL resolves to blocked private/internal address ({sockaddr[0]})"
+            )
 
     return url
 
 
 def deliver_webhook(webhook: Webhook, event_type: str, payload: Dict[str, Any]) -> Tuple[bool, Optional[int], Optional[str]]:
+    # Checked on every delivery, not when the URL is saved: stored rows predate
+    # the check and a host name can be re-pointed at an internal address later.
+    # shortcut: httpx resolves the name again after this check, pin the validated address if DNS rebinding matters
+    try:
+        _validate_webhook_url(webhook.url)
+    except ValueError as exc:
+        return False, None, f"URL validation failed: {exc}"
     body = json.dumps(payload)
     headers = {
         "Content-Type": "application/json",

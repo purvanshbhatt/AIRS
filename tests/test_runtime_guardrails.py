@@ -12,10 +12,28 @@ from app.models.organization import Organization
 
 client = TestClient(app)
 
-SECRET = b"shared-telemetry-secret"
+SECRET = b"test-telemetry-secret"
 
 def generate_signature(payload_bytes: bytes) -> str:
     return "sha256=" + hmac.new(SECRET, payload_bytes, hashlib.sha256).hexdigest()
+
+
+@pytest.fixture(autouse=True)
+def _webhook_secret(monkeypatch):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "WEBHOOK_SECRET", SECRET.decode())
+
+
+def test_webhook_is_refused_when_no_secret_is_configured(monkeypatch):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "WEBHOOK_SECRET", None)
+    body = json.dumps({"event_type": "security.alert", "source": "wazuh",
+                       "timestamp": "2026-05-28T12:00:00Z", "data": {}}).encode()
+    # Signed with the secret that used to be hardcoded in the source.
+    old = "sha256=" + hmac.new(b"shared-telemetry-secret", body, hashlib.sha256).hexdigest()
+    response = client.post("/api/external/telemetry/webhook", content=body,
+                           headers={"X-Hub-Signature-256": old, "Content-Type": "application/json"})
+    assert response.status_code == 503
 
 from app.db.database import SessionLocal, engine, Base
 

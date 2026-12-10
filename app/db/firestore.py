@@ -202,6 +202,9 @@ def _org_to_doc(org) -> Dict[str, Any]:
     return doc
 
 
+UNREADABLE_ORG_MARKER = "_unreadable_in_this_environment"
+
+
 def _decrypt_org_doc(doc: Dict[str, Any]) -> Dict[str, Any]:
     """Decrypt a Firestore org document if it contains an encrypted blob."""
     if "encrypted_blob" not in doc:
@@ -209,7 +212,18 @@ def _decrypt_org_doc(doc: Dict[str, Any]) -> Dict[str, Any]:
     try:
         from app.core.security.encryption import get_encryption_service
         svc = get_encryption_service()
-        return svc.decrypt_fields(doc)
+        result = svc.decrypt_fields(doc)
+        # Staging and production share this collection but use different keys.
+        # A document none of whose encrypted fields came back was written by
+        # another environment (or its key is gone): flag it so callers skip it
+        # instead of showing an "Encrypted Organization (Key Missing)" row.
+        encrypted_fields = doc.get("encrypted_fields") or []
+        placeholder_name = result.get("name") == "Encrypted Organization (Key Missing)"
+        recovered = [f for f in encrypted_fields if f in result and not (f == "name" and placeholder_name)]
+        if svc.enabled and encrypted_fields and not recovered:
+            result = dict(result)
+            result[UNREADABLE_ORG_MARKER] = True
+        return result
     except Exception as exc:
         logger.warning("Decryption failed for org %s: %s", doc.get("id"), exc)
         return doc
@@ -284,6 +298,53 @@ def firestore_delete_org(org_id: str) -> bool:
         raise FirestoreUnavailableError(f"Failed to delete organization from Firestore: {exc}")
 
 
+def _delete_document_tree(client, ref) -> int:
+    """Delete a document and everything nested under it. Returns documents removed."""
+    if hasattr(client, "recursive_delete"):
+        return int(client.recursive_delete(ref) or 0)
+    removed = 0
+    for sub in ref.collections():
+        for doc in sub.stream():
+            removed += _delete_document_tree(client, doc.reference)
+    ref.delete()
+    return removed + 1
+
+
+def firestore_purge_org_documents(org_id: str) -> int:
+    """
+    Erase every Firestore document that belongs to an organization, apart
+    from the mirrored tables (see ``app.db.durable_mirror``):
+
+      * its assessments, with their lifecycle and finding-tracking documents
+      * the organization document and everything nested under it
+        (workspaces, audits, intelligence packets, remediation ledger)
+      * its Wazuh configuration
+
+    Returns the number of documents removed. Raises FirestoreUnavailableError
+    on failure so the caller never reports an erasure that did not happen.
+    """
+    require_firestore()
+    try:
+        client = get_firestore_client()
+        removed = 0
+        try:
+            from google.cloud.firestore_v1.base_query import FieldFilter
+            query = client.collection("assessments").where(filter=FieldFilter("organization_id", "==", org_id))
+        except ImportError:
+            query = client.collection("assessments").where("organization_id", "==", org_id)
+        for doc in query.stream():
+            removed += _delete_document_tree(client, doc.reference)
+        removed += _delete_document_tree(client, client.collection("wazuh_configs").document(org_id))
+        removed += _delete_document_tree(client, client.collection("organizations").document(org_id))
+        logger.info("Firestore: erased %d documents for org %s", removed, org_id)
+        return removed
+    except FirestoreUnavailableError:
+        raise
+    except Exception as exc:
+        logger.error("CRITICAL: Firestore purge failed for org %s: %s", org_id, exc)
+        raise FirestoreUnavailableError(f"Failed to erase organization documents from Firestore: {exc}")
+
+
 def firestore_get_org(org_id: str) -> Optional[Dict[str, Any]]:
     """
     Fetch a single organization from Firestore by ID.
@@ -296,7 +357,10 @@ def firestore_get_org(org_id: str) -> Optional[Dict[str, Any]]:
         client = get_firestore_client()
         doc = client.collection("organizations").document(org_id).get()
         if doc.exists:
-            return _decrypt_org_doc(doc.to_dict())
+            decrypted = _decrypt_org_doc(doc.to_dict())
+            if decrypted.get(UNREADABLE_ORG_MARKER):
+                return None
+            return decrypted
         return None
     except Exception as exc:
         logger.error("Firestore get_org failed for %s: %s", org_id, exc)
@@ -318,7 +382,19 @@ def firestore_get_all_orgs(owner_uid: Optional[str] = None) -> List[Dict[str, An
         if owner_uid:
             query = query.where("owner_uid", "==", owner_uid)
         docs = query.stream()
-        return [_decrypt_org_doc(doc.to_dict()) for doc in docs]
+        readable: List[Dict[str, Any]] = []
+        skipped = 0
+        for doc in docs:
+            decrypted = _decrypt_org_doc(doc.to_dict())
+            if decrypted.get(UNREADABLE_ORG_MARKER):
+                skipped += 1
+                continue
+            readable.append(decrypted)
+        if skipped:
+            logger.info(
+                "Skipped %d organization document(s) not readable with this environment's key", skipped
+            )
+        return readable
     except Exception as exc:
         logger.error("Firestore get_all_orgs failed: %s", exc)
         return []

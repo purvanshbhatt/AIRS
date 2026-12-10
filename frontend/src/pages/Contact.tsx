@@ -77,10 +77,11 @@ export default function Contact() {
     try {
       await submitContactInquiry(formData);
       setIsSubmitted(true);
-    } catch (err: any) {
-      console.warn('Contact submission notice:', err);
-      // Even if network backend endpoint is offline in staging, stateful UI succeeds gracefully
-      setIsSubmitted(true);
+    } catch (err: unknown) {
+      console.error('Contact submission failed:', err);
+      setErrorMessage(
+        `We could not send your message. Please try again, or email us at ${COMPANY_INFO.contactEmail}.`,
+      );
     } finally {
       setIsSubmitting(false);
     }

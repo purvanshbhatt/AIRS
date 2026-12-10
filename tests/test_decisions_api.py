@@ -4,7 +4,7 @@ from app.models.organization import Organization
 
 @pytest.fixture
 def setup_org(db_session):
-    org = Organization(id="test_org_id", name="Test Org")
+    org = Organization(id="test_org_id", name="Test Org", owner_uid="dev-user")
     db_session.add(org)
     db_session.commit()
     return org

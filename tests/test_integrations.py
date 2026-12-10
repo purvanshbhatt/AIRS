@@ -64,8 +64,9 @@ def test_external_latest_score_requires_api_key(client):
     assert response.status_code == 401
 
 
-def test_external_latest_score_with_valid_api_key(client):
+def test_external_latest_score_with_valid_api_key(client, subscribe_org):
     org_id, assessment_id = _create_scored_assessment(client)
+    subscribe_org(org_id)
 
     key_resp = client.post(f"/api/orgs/{org_id}/api-keys", json={"scopes": ["scores:read"]})
     assert key_resp.status_code == 201
@@ -85,8 +86,9 @@ def test_external_latest_score_with_valid_api_key(client):
     assert "top_findings" in data
 
 
-def test_external_latest_score_rejects_insufficient_scope(client):
+def test_external_latest_score_rejects_insufficient_scope(client, subscribe_org):
     org_id, _ = _create_scored_assessment(client)
+    subscribe_org(org_id)
 
     key_resp = client.post(f"/api/orgs/{org_id}/api-keys", json={"scopes": ["webhooks:write"]})
     assert key_resp.status_code == 201
@@ -223,10 +225,11 @@ def test_webhook_url_test_endpoint_sends_payload(client, monkeypatch):
     assert calls[0]["secret"] == "test-secret"
 
 
-def test_org_audit_endpoint_records_core_events(client, monkeypatch):
+def test_org_audit_endpoint_records_core_events(client, monkeypatch, subscribe_org):
     org_resp = client.post("/api/orgs", json={"name": "Audit Org"})
     assert org_resp.status_code == 201
     org_id = org_resp.json()["id"]
+    subscribe_org(org_id)
 
     assessment_resp = client.post("/api/assessments", json={"organization_id": org_id, "title": "Audit Assessment"})
     assert assessment_resp.status_code == 201

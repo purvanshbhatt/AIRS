@@ -11,6 +11,14 @@ import PublicAi from '../pages/PublicAi';
 import Pricing from '../pages/Pricing';
 import Contact from '../pages/Contact';
 import { COMPANY_INFO } from '../config/company';
+import { submitContactInquiry } from '../api';
+
+// The contact form must report what the server said, so the server is the one
+// thing these tests control. Every other API function stays real.
+vi.mock('../api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api')>()),
+  submitContactInquiry: vi.fn(),
+}));
 
 // Mock AuthContext
 vi.mock('../contexts/AuthContext', () => ({
@@ -145,6 +153,33 @@ describe('Public Website Expansion & Google for Startups Review Readiness', () =
       const cta = screen.getByRole('link', { name: /Become a Design Partner/i });
       expect(cta).toHaveAttribute('href', '/contact?tier=design-partner');
     });
+
+    it('lists only what the product has: no SSO, team seats, unbuilt connectors or named insurers', () => {
+      renderPublicPage(<Pricing />);
+      const text = document.body.textContent || '';
+      for (const claim of [
+        /SSO|SAML|SCIM/,
+        /up to 5 administrators/i,
+        /Google Cloud/,
+        /CrowdStrike/,
+        /PowerShell|CloudFormation/,
+        /Containment Simulator/i,
+        /1-click remediation/i,
+        /Coalition|Chubb|Travelers/,
+        /uptime SLA/i,
+        /ISO 27001/,
+        /zero raw confidential telemetry/i,
+      ]) {
+        expect(text).not.toMatch(claim);
+      }
+    });
+
+    it('says plainly what is sent to the language model', () => {
+      renderPublicPage(<Pricing />);
+      const text = document.body.textContent || '';
+      expect(text).toMatch(/no language model produces or changes them/i);
+      expect(text).toMatch(/sends the model your organization's name, its scores/i);
+    });
   });
 
   describe('6. Contact Us Page (/contact)', () => {
@@ -170,17 +205,34 @@ describe('Public Website Expansion & Google for Startups Review Readiness', () =
       expect(await screen.findByText('Please enter your full name.')).toBeInTheDocument();
     });
 
-    it('successfully submits valid contact form with confirmation feedback', async () => {
+    const fillAndSubmitContactForm = () => {
       renderPublicPage(<Contact />);
       fireEvent.change(screen.getByLabelText(/Full Name \*/i), { target: { value: 'Dr. John Doe' } });
       fireEvent.change(screen.getByLabelText(/Work Email \*/i), { target: { value: 'jdoe@clinic.org' } });
       fireEvent.change(screen.getByLabelText(/Organization \/ Clinic Name \*/i), { target: { value: 'Metro Health' } });
+      fireEvent.click(screen.getByRole('button', { name: /Talk to ResilAI/i }));
+    };
 
-      const submitBtn = screen.getByRole('button', { name: /Talk to ResilAI/i });
-      fireEvent.click(submitBtn);
+    it('successfully submits valid contact form with confirmation feedback', async () => {
+      vi.mocked(submitContactInquiry).mockResolvedValue({ success: true, id: 'inq-1' });
+      fillAndSubmitContactForm();
 
       expect(await screen.findByText('Message Received')).toBeInTheDocument();
       expect(screen.getByText(/Thank you for reaching out to ResilAI/i)).toBeInTheDocument();
+      expect(submitContactInquiry).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Dr. John Doe', email: 'jdoe@clinic.org', company: 'Metro Health' }),
+      );
+    });
+
+    it('says the message was not sent when the server does not accept it', async () => {
+      vi.mocked(submitContactInquiry).mockRejectedValue(new Error('Service Unavailable'));
+      fillAndSubmitContactForm();
+
+      const alert = await screen.findByText(/could not send your message/i);
+      expect(alert).toHaveTextContent(COMPANY_INFO.contactEmail);
+      expect(screen.queryByText('Message Received')).not.toBeInTheDocument();
+      // The form stays filled in so the visitor can try again.
+      expect(screen.getByLabelText(/Work Email \*/i)).toHaveValue('jdoe@clinic.org');
     });
   });
 

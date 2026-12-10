@@ -14,6 +14,9 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.main import app
+
+# Resolved from this file so the invariant checks read the real tree on any machine.
+APP_DIR = Path(__file__).resolve().parents[1] / "app"
 from app.api.public import VERTICAL_CONFIGS, resolve_vertical_key
 
 
@@ -189,7 +192,7 @@ class TestArchitecturalInvariantR4:
 
     def test_scoring_engine_ast_llm_isolation(self):
         """Test R4.02: app/services/scoring.py has zero LLM or generative imports."""
-        scoring_path = Path("/run/media/purvansh/Software/Projects/AIRS/app/services/scoring.py")
+        scoring_path = APP_DIR / "services" / "scoring.py"
         assert scoring_path.exists(), "scoring.py must exist"
 
         with open(scoring_path, "r", encoding="utf-8") as f:
@@ -209,7 +212,7 @@ class TestArchitecturalInvariantR4:
 
     def test_zero_duplicate_scoring_engines(self):
         """Test R4.03: Zero duplicate scoring engine files exist in app/."""
-        app_dir = Path("/run/media/purvansh/Software/Projects/AIRS/app")
+        app_dir = APP_DIR
         scoring_files = list(app_dir.rglob("*scoring*.py"))
 
         # The only valid scoring file is app/services/scoring.py and schema/api definitions

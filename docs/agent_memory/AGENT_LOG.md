@@ -1,3 +1,265 @@
+Date: 2026-11-16
+Agent: ResilAI DevOps Agent
+Task: GitHub Actions Daily Snapshot & Remote Backup Branch Synchronization Execution
+Changes Made:
+* Verified GitHub Actions Daily Backup Sync Workflow Specifications (`.github/workflows/daily-backup-sync.yml`):
+  - Trigger Specifications: Scheduled cron `0 4 * * *` (Daily at 4:00 AM UTC / midnight EST) and `workflow_dispatch` (manual trigger enabled).
+  - Git Synchronization Behavior: Repository checkout (`actions/checkout@v4`, `fetch-depth: 0`, `contents: write`), checking out/creating remote branch `daily-sync`, merging latest commits from `staging`, pushing `daily-sync` to `origin`, and mirroring updates to `backup` and `backup-sync`.
+  - Branch Protection Enforcement: Strictly blocked pushes to `main` and `demo-stable` via both pre-push git hook and step validation guards.
+  - Audit Log Publishing: Commit SHA, sync status, and run metadata written to `$GITHUB_STEP_SUMMARY`.
+* Validated Automation Tooling & Test Suite:
+  - Verified `scripts/daily_git_sync.py` mirrors snapshots directly to remote `backup` branch.
+  - Executed `pytest tests/test_daily_git_sync.py`: 36/36 tests passing (100%).
+* Remote Backup Branch Synchronization:
+  - Synchronized branches `backup`, `daily-sync`, and `staging` with latest remote updates at `cd264ef`.
+  - Pushed codebase snapshot to remote `backup` branch, securing updates while preserving protected branch invariants with 0 modifications to `main` or `demo-stable`.
+
+Files Modified:
+* `docs/agent_memory/ACTIVE_CONTEXT.md`
+* `docs/agent_memory/AGENT_LOG.md`
+
+Dependencies Created/Updated:
+* None
+
+Business Impact:
+* Automated and manual snapshot disaster recovery pipeline verified and current. Codebase state secured on remote `backup` and `daily-sync` branches with strictly enforced protection invariants and full audit trail.
+
+Next Recommended Task:
+* Monitor scheduled daily cron execution at 04:00 UTC on GitHub Actions.
+
+Blocked By:
+* None
+
+Affected Teams:
+* DevOps, Engineering Leadership
+
+---
+
+Date: 2026-11-12
+Agent: ResilAI DevOps Agent
+Task: GitHub Actions Daily Snapshot & Remote Backup Branch Synchronization Execution
+Changes Made:
+* Verified GitHub Actions Daily Backup Sync Workflow Specifications (`.github/workflows/daily-backup-sync.yml`):
+  - Trigger Specifications: Scheduled cron `0 4 * * *` (Daily at 4:00 AM UTC / midnight EST) and `workflow_dispatch` (manual trigger enabled).
+  - Git Synchronization Behavior: Repository checkout (`actions/checkout@v4`, `fetch-depth: 0`, `contents: write`), checking out/creating remote branch `daily-sync`, merging latest commits from `staging`, pushing `daily-sync` to `origin`, and mirroring updates to `backup` and `backup-sync`.
+  - Branch Protection Enforcement: Strictly blocked pushes to `main` and `demo-stable` via both pre-push git hook and step validation guards.
+  - Audit Log Publishing: Commit SHA, sync status, and run metadata written to `$GITHUB_STEP_SUMMARY`.
+* Validated Automation Tooling & Test Suite:
+  - Verified `scripts/daily_git_sync.py` mirrors snapshots directly to remote `backup` branch.
+  - Executed `pytest tests/test_daily_git_sync.py`: 36/36 tests passing (100%).
+* Remote Backup Branch Synchronization:
+  - Synchronized branches `backup`, `daily-sync`, and `staging` with latest remote updates at `f611ddf`.
+  - Pushed codebase snapshot to remote `backup` branch, securing updates while preserving protected branch invariants with 0 modifications to `main` or `demo-stable`.
+
+Files Modified:
+* `docs/agent_memory/ACTIVE_CONTEXT.md`
+* `docs/agent_memory/AGENT_LOG.md`
+
+Dependencies Created/Updated:
+* None
+
+Business Impact:
+* Automated and manual snapshot disaster recovery pipeline verified and current. Codebase state secured on remote `backup` and `daily-sync` branches with strictly enforced protection invariants and full audit trail.
+
+Next Recommended Task:
+* Monitor scheduled daily cron execution at 04:00 UTC on GitHub Actions.
+
+Blocked By:
+* None
+
+Affected Teams:
+* DevOps, Engineering Leadership
+
+---
+
+Date: 2026-11-11
+Agent: ResilAI DevOps Agent
+Task: GitHub Actions Daily Snapshot & Remote Backup Branch Synchronization Execution
+Changes Made:
+* Verified GitHub Actions Daily Backup Sync Workflow Specifications (`.github/workflows/daily-backup-sync.yml`):
+  - Trigger Specifications: Scheduled cron `0 4 * * *` (Daily at 4:00 AM UTC / midnight EST) and `workflow_dispatch` (manual trigger enabled).
+  - Git Synchronization Behavior: Repository checkout (`actions/checkout@v4`, `fetch-depth: 0`, `contents: write`), checking out/creating remote branch `daily-sync`, merging latest commits from `staging`, pushing `daily-sync` to `origin`, and mirroring updates to `backup` and `backup-sync`.
+  - Branch Protection Enforcement: Strictly blocked pushes to `main` and `demo-stable` via both pre-push git hook and step validation guards.
+  - Audit Log Publishing: Commit SHA, sync status, and run metadata written to `$GITHUB_STEP_SUMMARY`.
+* Validated Automation Tooling & Test Suite:
+  - Verified `scripts/daily_git_sync.py` mirrors snapshots directly to remote `backup` branch.
+  - Executed `pytest tests/test_daily_git_sync.py`: 36/36 tests passing (100%).
+* Remote Backup Branch Synchronization:
+  - Synchronized branches `backup`, `daily-sync`, and `staging` with latest remote updates.
+  - Pushed codebase snapshot to remote `backup` branch, securing updates while preserving protected branch invariants with 0 modifications to `main` or `demo-stable`.
+
+Files Modified:
+Agent: ResilAI Growth & Product Marketing Agent
+Task: Embed Launch Teaser Video into Landing Page (/llm-council, /hallmark, /design-taste-frontend, /plan)
+Changes Made:
+* Evaluated embedding the 24.5-second product launch teaser video onto the ResilAI production landing page using 5 advisor perspectives (CISO, Web Performance, CRO, Hallmark Brand, Governance/Legal).
+* Recommended and implemented the Linear/Vercel hybrid pattern: zero autoplay above the fold, on-demand high-performance theater modal, and dedicated in-page showcase card.
+* Staged video assets in `frontend/public/videos/`:
+  - `resilai-launch-teaser.mp4` (1080p, 24.50s, 9.7MB H.264 / AAC).
+  - `resilai-launch-teaser-poster.jpg` (83KB settled frame thumbnail).
+* Developed `frontend/src/components/common/VideoModal.tsx`:
+  - Full ARIA compliance (`role="dialog"`, `aria-modal="true"`, `aria-labelledby`, `aria-describedby`).
+  - Zero-CLS lazy-loaded HTML5 player with body scroll locking and Escape key dismiss.
+  - Hallmark Rule #2 honest copy scenario caption: "Illustrative scenario: Overnight continuous telemetry verification for a clinical practice."
+* Updated `frontend/src/pages/Landing.tsx`:
+  - Added `[▶ Watch 24s Teaser]` CTA button to the Hero action stack.
+  - Added dedicated showcase card in Problem to Solution section ("Continuous Telemetry in 24 Seconds").
+  - Wired `VideoModal` with automatic stop on close.
+* Deployed and verified on both Staging and Production:
+  - Staging: `https://staging.resilai.org` & `https://resilai-staging.web.app` (assets verified HTTP 200).
+  - Production: `https://resilai.org` & `https://resilai-marketing.web.app` (assets verified HTTP 200, bundle hash `index-CSPst8p2.js`).
+* Extended `frontend/src/test/landing-positioning.test.tsx` with 3 integration tests covering button rendering, dialog opening, Hallmark disclaimer check, and keyboard dismissal (30/30 passed).
+* Rebuilt knowledge graph via `graphify update .` (13,922 nodes, 32,762 edges).
+
+Files Modified:
+* `frontend/public/videos/resilai-launch-teaser.mp4`
+* `frontend/public/videos/resilai-launch-teaser-poster.jpg`
+* `frontend/src/components/common/VideoModal.tsx`
+* `frontend/src/pages/Landing.tsx`
+* `frontend/src/test/landing-positioning.test.tsx`
+* `docs/agent_memory/ACTIVE_CONTEXT.md`
+* `docs/agent_memory/AGENT_LOG.md`
+
+---
+
+Date: 2026-11-09
+Agent: ResilAI DevOps Agent
+Task: GitHub Actions Daily Snapshot & Remote Backup Branch Synchronization Execution
+Changes Made:
+* Verified GitHub Actions Daily Backup Sync Workflow Specifications (`.github/workflows/daily-backup-sync.yml`):
+  - Trigger Specifications: Scheduled cron `0 4 * * *` (Daily at 4:00 AM UTC / midnight EST) and `workflow_dispatch` (manual trigger enabled).
+  - Git Synchronization Behavior: Repository checkout (`actions/checkout@v4`, `fetch-depth: 0`, `contents: write`), checking out/creating remote branch `daily-sync`, merging latest commits from `staging`, pushing `daily-sync` to `origin`, and mirroring updates to `backup` and `backup-sync`.
+  - Branch Protection Enforcement: Strictly blocked pushes to `main` and `demo-stable` via both pre-push git hook and step validation guards.
+  - Audit Log Publishing: Commit SHA, sync status, and run metadata written to `$GITHUB_STEP_SUMMARY`.
+* Validated Automation Tooling & Test Suite:
+  - Verified `scripts/daily_git_sync.py` mirrors snapshots directly to remote `backup` branch.
+  - Executed `pytest tests/test_daily_git_sync.py`: 36/36 tests passing (100%).
+* Remote Backup Branch Synchronization:
+  - Synchronized branches `backup`, `daily-sync`, and `staging` with latest remote updates at `ee5ed0d`.
+  - Preserved protected branch invariants with 0 modifications to `main` or `demo-stable`.
+
+Files Modified:
+* `docs/agent_memory/ACTIVE_CONTEXT.md`
+* `docs/agent_memory/AGENT_LOG.md`
+
+Dependencies Created/Updated:
+* None
+
+Business Impact:
+* Automated and manual snapshot disaster recovery pipeline verified and current. Codebase state secured on remote `backup` branch with strictly enforced protection invariants and full audit trail.
+
+Next Recommended Task:
+* Monitor scheduled daily cron execution at 04:00 UTC on GitHub Actions.
+
+Blocked By:
+* None
+
+Affected Teams:
+* DevOps, Engineering Leadership
+
+---
+
+Date: 2026-11-07
+Agent: ResilAI DevOps Agent
+Task: GitHub Actions Daily Snapshot & Remote Backup Branch Synchronization Execution
+Changes Made:
+* Verified GitHub Actions Daily Backup Sync Workflow Specifications (`.github/workflows/daily-backup-sync.yml`):
+  - Trigger Specifications: Scheduled cron `0 4 * * *` (Daily at 4:00 AM UTC / midnight EST) and `workflow_dispatch` (manual trigger enabled).
+  - Git Synchronization Behavior: Repository checkout (`actions/checkout@v4`, `fetch-depth: 0`, `contents: write`), checking out/creating remote branch `daily-sync`, merging latest commits from `staging`, pushing `daily-sync` to `origin`, and mirroring updates to `backup` and `backup-sync`.
+  - Branch Protection Enforcement: Strictly blocked pushes to `main` and `demo-stable` via both pre-push git hook and step validation guards.
+  - Audit Log Publishing: Commit SHA, sync status, and run metadata written to `$GITHUB_STEP_SUMMARY`.
+* Validated Automation Tooling & Test Suite:
+  - Verified `scripts/daily_git_sync.py` mirrors snapshots directly to remote `backup` branch.
+  - Executed `pytest tests/test_daily_git_sync.py`: 36/36 tests passing (100%).
+* Remote Backup Branch Synchronization:
+  - Synchronized branches `backup`, `daily-sync`, and `staging` with latest remote updates at `cf9d062`.
+  - Preserved protected branch invariants with 0 modifications to `main` or `demo-stable`.
+
+Files Modified:
+* `docs/agent_memory/ACTIVE_CONTEXT.md`
+* `docs/agent_memory/AGENT_LOG.md`
+
+Dependencies Created/Updated:
+* None
+
+Business Impact:
+* Automated and manual snapshot disaster recovery pipeline verified and current. Codebase state secured on remote `backup` branch with strictly enforced protection invariants and full audit trail.
+
+Next Recommended Task:
+* Monitor scheduled daily cron execution at 04:00 UTC on GitHub Actions.
+
+Blocked By:
+* None
+
+Affected Teams:
+* DevOps, Engineering Leadership
+
+---
+
+Date: 2026-11-06
+Agent: ResilAI DevOps Agent
+Task: GitHub Actions Daily Snapshot & Remote Backup Branch Synchronization Execution
+Changes Made:
+* Verified GitHub Actions Daily Backup Sync Workflow Specifications (`.github/workflows/daily-backup-sync.yml`):
+  - Trigger Specifications: Scheduled cron `0 4 * * *` (Daily at 4:00 AM UTC / midnight EST) and `workflow_dispatch` (manual trigger enabled).
+  - Git Synchronization Behavior: Repository checkout (`actions/checkout@v4`, `fetch-depth: 0`, `contents: write`), checking out/creating remote branch `daily-sync`, merging latest commits from `staging`, pushing `daily-sync` to `origin`, and mirroring updates to `backup` and `backup-sync`.
+  - Branch Protection Enforcement: Strictly blocked pushes to `main` and `demo-stable` via both pre-push git hook and step validation guards.
+  - Audit Log Publishing: Commit SHA, sync status, and run metadata written to `$GITHUB_STEP_SUMMARY`.
+* Validated Automation Tooling & Test Suite:
+  - Verified `scripts/daily_git_sync.py` mirrors snapshots directly to remote `backup` branch.
+  - Executed `pytest tests/test_daily_git_sync.py`: 36/36 tests passing (100%).
+* Remote Backup Branch Synchronization:
+  - Pushed latest updates to branch `backup`, `daily-sync`, and `staging` on remote `origin`.
+  - Preserved protected branch invariants with 0 modifications to `main` or `demo-stable`.
+
+Files Modified:
+* `docs/agent_memory/ACTIVE_CONTEXT.md`
+* `docs/agent_memory/AGENT_LOG.md`
+
+Dependencies Created/Updated:
+* None
+
+Business Impact:
+* Automated and manual snapshot disaster recovery pipeline verified and current. Codebase state secured on remote `backup` branch with strictly enforced protection invariants and full audit trail.
+
+Next Recommended Task:
+* Monitor scheduled daily cron execution at 04:00 UTC on GitHub Actions.
+
+Blocked By:
+* None
+
+Affected Teams:
+* DevOps, Engineering Leadership
+
+---
+
+Date: 2026-11-05
+Agent: ResilAI Brand & Design Agent
+Task: Comprehensive Multi-Orientation & Multi-Background Brand Suite Polish (Preserving Original 6-Fold Hexagonal Node Network Emblem)
+Changes Made:
+* Emblem Geometry & Brand Identity Preservation:
+  - Preserved authentic ResilAI 6-fold radial snowflake/circuit node network emblem (central hexagon, 6 radiating node branches, outer chevrons, and interconnecting dumbbells) per user uploaded reference files (`media_1793860625081_50707ff7.png`, `media_1793860718952_3e9c3192.png`, `media_1793860718970_0dbfee93.png`).
+  - Strict adherence to corporate brand palette: ResilAI Corporate Navy `#182939`, Vibrant Emerald `#6ED975`, Crisp White `#FFFFFF`, and Cyber Navy `#0B1326`.
+* High-Resolution Production Pipeline (`scripts/generate_polished_logos.py`):
+  - 6x-8x Lanczos interpolation upscaling producing ultra-high resolution assets (up to 3120x1122 for horizontal, 1695x2445 for stacked, 1632x2080 for emblem).
+  - Layer-separated alpha channel masking with edge-preserving anti-aliased filtering to eliminate halos and pixelation.
+  - Exported complete organized directory suite in `frontend/public/brand/` and `docs/assets/brand/`:
+    * `brand/horizontal/`: `resilai_horizontal_light_trans.png`, `resilai_horizontal_dark_trans.png`, `resilai_horizontal_light_solid.png`, `resilai_horizontal_dark_solid.png`, `resilai_horizontal_white_mono.png`, `resilai_horizontal_black_mono.png`, `resilai_horizontal_adaptive.svg`, `resilai_horizontal_light.svg`, `resilai_horizontal_dark.svg`.
+    * `brand/stacked/`: `resilai_stacked_light_trans.png`, `resilai_stacked_dark_trans.png`, `resilai_stacked_light_solid.png`, `resilai_stacked_dark_solid.png`, `resilai_stacked_white_mono.png`, `resilai_stacked_black_mono.png`, `resilai_stacked_adaptive.svg`, `resilai_stacked_light.svg`, `resilai_stacked_dark.svg`.
+    * `brand/emblem/`: `resilai_emblem_light_trans.png`, `resilai_emblem_dark_trans.png`, `resilai_emblem_light_solid.png`, `resilai_emblem_dark_solid.png`, `resilai_emblem_white_mono.png`, `resilai_emblem_black_mono.png`, `resilai_emblem_adaptive.svg`, `resilai_emblem_light.svg`, `resilai_emblem_dark.svg`.
+    * `brand/favicons/`: multi-size suite (16, 32, 48, 64, 128, 180, 192, 512, .ico, .svg).
+* Application & Platform Deployment:
+  - Header Navbar (`PublicNavbar.tsx`, `DocsLayout.tsx`, `Onboarding.tsx`): Updated to use high-resolution light and dark variants.
+  - Footer (`Footer.tsx`): Configured native light/dark assets `logo_footer_light.png` and `logo_footer_dark.png`.
+  - Favicons & PWA (`index.html`, `public/`): Multi-resolution ICO, adaptive SVG, dark/light PNGs, and Apple touch icons.
+  - Reports & Documentation (`app/reports/pdf.py`, `docs/assets/`, `docs/images/logo.jpg`): High-contrast light emblem for PDF executive reports, dark/light picture elements for documentation.
+  - GitHub (`README.md`, `.github/assets/`): GitHub-native dark/light mode picture tags and high-res avatars.
+  - Synchronized into distribution packages (`dist-demo`, `dist-production`, `dist-staging`).
+* Verification & Validation:
+  - `npm run build`: Compiled with 0 errors in 16.45s.
+  - `npx vitest run`: 15/15 test files, 334/334 tests passed.
+  - `graphify update .`: AST knowledge graph refreshed and synchronized.
+
 Date: 2026-11-04
 Agent: ResilAI DevOps Agent
 Task: GitHub Actions Daily Snapshot & Remote Backup Branch Synchronization Execution
@@ -2894,3 +3156,461 @@ Affected Teams:
 * Backend
 * Frontend
 * Growth
+
+
+---
+
+Date: 2026-11-06
+Agent: Claude Fable 5.1 (Claude Code)
+Task: Real report generation, honest asset discovery, plain-language dashboard, key-rotation support
+Changes Made:
+* Reports: `POST /api/v1/reports/generate`, template dispatch on download, 8 server-side PDF templates (1-page boss report, cyber-insurance binder, MSP summary, ...), nullable `Report.assessment_id`, frontend fabrication removed, topology boss-report button uses the server PDF.
+* Discovery: AWS EC2/RDS/SSM, Microsoft Intune and Wazuh discovery read real connectors; synthetic inventory demo-only; per-source status recorded.
+* Dashboard: plain-English verdict and owner/time guidance on readiness pages; fabricated benchmark/system counts removed; Fix Now gated on `fix_now_available`.
+* Security: `ENCRYPTION_SECRET_PREVIOUS` fallback in `EncryptionService`; rotation script for the committed staging key; Stripe secret-binding script.
+Files Modified:
+* app/api/v1/reports.py, app/api/reports.py, app/services/report.py, app/models/report.py, app/schemas/report.py, app/reports/templates.py (new), app/reports/readiness_source.py (new), app/reports/pdf.py, alembic/versions/d7e4b1f2a9c3_report_templates_nullable_assessment.py (new)
+* app/services/discovery/*.py, app/services/asset_discovery.py, app/core/security/encryption.py, app/core/config.py, app/services/billing/checkout.py
+* frontend/src/components/readiness/PlainLanguage.tsx (new), frontend/src/features/readiness/{TodayPage,NeedsAttentionPage,RecoveryReadinessPage}.tsx, frontend/src/components/network/NetworkTopologyGraph.tsx, frontend/src/pages/Reports.tsx, frontend/src/types/reports.ts, frontend/src/api.ts
+* tests/test_report_templates.py, tests/test_discovery_real.py, tests/test_encryption_rotation.py (new), tests/test_automated_discovery.py, frontend/src/test/readiness-plain-language.test.tsx (new)
+* scripts/rotate_staging_encryption_secret.sh, scripts/bind_stripe_secrets.sh (new), .env.example
+Dependencies Created/Updated:
+* None
+Business Impact:
+* Pilot customers and incubator reviewers see only data that came from their connected systems, can download a real 1-page report for leadership, an insurance binder and an MSP summary, and read the dashboard without security vocabulary.
+Next Recommended Task:
+* Make the GitHub repo private and run `scripts/rotate_staging_encryption_secret.sh`; grant the Stripe connector write access and run the Stripe setup; wire `MSPRelationship` capture into clinic Settings.
+Blocked By:
+* Stripe connector write permission; operator-run secret writes.
+Affected Teams:
+* Backend
+* Frontend
+* Security
+
+
+---
+
+Date: 2026-11-06
+Agent: Claude Fable 5.1 (Claude Code)
+Task: AWS demo organizations (healthcare + legal) telemetry capture, live connector tests, staging-only dashboard v2, staging key rotation
+Changes Made:
+* Built and deployed two short-lived AWS demo environments (CloudFormation), ran the live AWS connector tests (5 passed), captured Security Hub / GuardDuty / EC2 / IAM telemetry through the product's own connector code into per-industry fixtures, sanitized them, and tore the environments down.
+* Demo workspace replays recorded telemetry per industry (`demo-health-org` vs `demo-northstar-cole`).
+* Staging-only morning brief v2 behind an env/localStorage gate; production untouched.
+* Staging encryption key rotated to Secret Manager with previous-key fallback.
+Files Modified:
+* infra/aws-demo-orgs/{demo-org.yaml,deploy.sh,teardown.sh} (new), scripts/capture_aws_demo_telemetry.py (new), scripts/rotate_staging_encryption_secret.sh (new)
+* app/services/demo/aws_demo_telemetry.py, app/services/demo/fixtures/aws_healthcare.json (new), app/services/demo/fixtures/aws_legal.json (new), tests/test_demo_fixture_replay.py (new)
+* frontend/src/App.tsx, frontend/src/features/readiness/TodayPageV2.tsx (new), frontend/src/components/readiness/v2/* (new), frontend/src/test/today-page-v2.test.tsx (new)
+* gcp/env.staging.yaml, app/core/security/encryption.py
+Dependencies Created/Updated:
+* None (boto3 already present)
+Business Impact:
+* Incubator reviewers and pilot prospects see a demo built from telemetry recorded on real AWS machines with real control failures, and the staging dashboard reads in plain language.
+Next Recommended Task:
+* Make the GitHub repo private; capture Microsoft 365 / Intune demo telemetry the same way with a test tenant; register a real AWS connector on staging through the UI to exercise the GCP-hosted path end to end.
+Blocked By:
+* Stripe connector write access; GitHub visibility change (manual).
+Affected Teams:
+* Backend
+* Frontend
+* DevOps
+
+
+---
+
+Date: 2026-11-07
+Agent: Claude Fable 5.1 (Claude Code)
+Task: Activity timeline, industry-aware sidebar, one-screen onboarding, interactive network map (staging)
+Changes Made:
+* ReadinessEngine populates the overnight timeline; Activity page normalises and renders it with an honest empty state.
+* Sidebar readiness label follows org industry.
+* Onboarding reduced to one screen + first-steps checklist; wizard steps 1-6 removed; /new-org unified.
+* Network topology endpoint + interactive map page from real connector/asset/telemetry data; lazy 3D view.
+Files Modified:
+* app/services/clinic_engine/v2/readiness_engine.py, app/api/v1/network.py (new), app/services/network_topology.py (new), app/api/v1/__init__.py, tests/test_network_topology.py (new)
+* frontend/src/features/readiness/ActivityPage.tsx, frontend/src/types/readiness.ts, frontend/src/components/layout/AppSidebar.tsx
+* frontend/src/pages/{Onboarding,NewOrg,Login}.tsx, frontend/src/components/onboarding/* (CreateWorkspaceScreen new; Step1-6 + stepper deleted), frontend/src/components/readiness/FirstRunChecklist.tsx (new), frontend/src/features/readiness/TodayPageV2.tsx, frontend/src/App.tsx
+* frontend/src/components/network/NetworkMap.tsx (new), frontend/src/components/network/map/* (new), frontend/src/pages/technology/NetworkPage.tsx, frontend/src/api.ts, frontend/package.json
+* tests under frontend/src/test (onboarding-one-screen, first-run-checklist, network-map new; tier/challenger wizard tests rewritten)
+Dependencies Created/Updated:
+* react-force-graph-2d 1.29.2, 3d-force-graph 1.80.2 (three.js only in the lazy 3D chunk)
+Business Impact:
+* New users reach a verdict in about 90 seconds instead of a six-step wizard; the Activity page and Network page now show the organization's real systems and checks.
+Next Recommended Task:
+* Microsoft 365 OAuth as the first connector on the checklist; weekly boss-report email; invite-your-boss view-only link.
+Blocked By:
+* None
+Affected Teams:
+* Frontend
+* Backend
+
+
+---
+
+Date: 2026-11-09
+Agent: Claude Fable 5.2 (Claude Code, backend subagent)
+Task: Technology stack vulnerability intelligence (backend): inventory, online CVE / end-of-life lookup, advisories, website checks, cloud deployments
+Changes Made:
+* Unified stack inventory from HostAsset / InstalledProduct / DiscoveredAsset / web scans / manual tech-stack entries, product names resolved through an explicit alias table (no fuzzy matching).
+* Live lookups against OSV.dev, NVD CVE API 2.0, CISA KEV and endoflife.date with a 24 h DB cache, bounded time budget and NVD rate limiting; version-range matching only, nothing fabricated.
+* Trust tiers (`confirmed` / `unverified`), coverage block, per-feed freshness (`as_of`, `stale`, `failing_feeds`), top 5 confirmed actions with a ready-to-send IT message.
+* SSRF-guarded passive website scanner; AWS deployment collector (Lambda, RDS, EC2, ELBv2, CloudFront, API Gateway, S3 websites, ECS, App Runner, Elastic Beanstalk).
+* Daily scheduler job. Readiness score untouched (counts only).
+Files Modified:
+* app/services/vuln_intel/* (new), app/models/vuln_intel.py (new), app/models/__init__.py, app/services/demo/demo_stack.py (new), app/api/v1/technology.py, app/tasks/scheduler.py, app/core/config.py (NVD_API_KEY), tests/test_vuln_intel.py (new)
+Dependencies Created/Updated:
+* None (httpx, boto3, cryptography already present). External services: api.osv.dev, services.nvd.nist.gov, www.cisa.gov, endoflife.date.
+Business Impact:
+* A clinic or law firm sees which installed software is known-exploited or past end of life, where, and what to tell its IT provider, without the product pretending to be a vulnerability scanner: unverified matches are labelled, uncovered areas are stated.
+Next Recommended Task:
+* Alembic revision for the two new tables if PostgreSQL is used; set NVD_API_KEY in staging; persist web assets to Firestore with the other org data; vendor fixed-version feeds (e.g. Chrome / Microsoft) to raise more findings to `confirmed`.
+Blocked By:
+* None
+Affected Teams:
+* Backend
+* Frontend
+
+---
+
+Date: 2026-11-09
+Agent: Claude Fable 5.2 (Claude Code)
+Task: Recover staging, make connectors reliable, ship Software Watch to staging
+Changes Made:
+* Fixed the blank staging page (vendor chunk cycle) and stopped `index.html` from being cached.
+* Added a Firestore durable mirror for connectors, telemetry, reports, MSP relationships and web assets; organizations encrypted by another environment are skipped instead of shown as "Key Missing".
+* AWS connector: STS-based authentication, per-source probes, coded plain-English errors, auto verify and first sync after Save, removed the pre-filled test role ARN, no ambient-credential fallback.
+* Software Watch UI on top of the vulnerability-intelligence backend: five confirmed actions at most, coverage line, feed freshness, everything else collapsed.
+* Ran an LLM council on the feature scope; verdict recorded in ACTIVE_CONTEXT.
+Files Modified:
+* frontend/vite.config.ts, firebase.json, app/db/durable_mirror.py (new), app/db/firestore.py, app/main.py, app/connectors/aws_security_hub.py, app/connectors/base.py, app/services/connector_manager.py, app/services/discovery/aws_discovery.py, scripts/capture_aws_demo_telemetry.py, frontend/src/pages/Connectors.tsx, frontend/src/pages/TechnologyIntelligence.tsx, frontend/src/components/techintel/* (new), frontend/src/features/readiness/TodayPageV2.tsx, frontend/src/components/layout/AppSidebar.tsx, frontend/src/api.ts, tests (durable mirror, cross-environment isolation, AWS diagnostics, connectors auto-verify, tech-intel)
+Dependencies Created/Updated:
+* None
+Business Impact:
+* A pilot customer can connect AWS, see why a connection fails in plain words, and keep the connection after a restart. Software Watch gives a non-technical buyer a short list to forward to IT instead of a vulnerability feed.
+Next Recommended Task:
+* Verify connector persistence across a staging restart; set `NVD_API_KEY`; decide on a platform AWS identity for role-based connectors; Cloud Run `max-instances=1` while the SQL cache is per instance; promote to production after owner verification.
+Blocked By:
+* Stripe write access and live keys (owner); GitHub repository visibility (owner)
+Affected Teams:
+* Backend
+* Frontend
+
+---
+
+Date: 2026-11-09
+Agent: Claude Fable 5.2 (Claude Code)
+Task: 3D infrastructure map with networks, VPN and live telemetry
+Changes Made:
+* Network Map added to the sidebar; `/network` shows only the real map (mock summary and tabs removed).
+* Topology builder understands networks, subnets, gateways, VPNs and device-to-device links from AWS, a generic pushed `network.snapshot`, Wazuh agents and Splunk host inventory; adds a `live` block and VPN / network counts.
+* New AWS network collector (read-only EC2 describe calls); demo organisations get a scripted, labelled sample network.
+* 3D view rebuilt as stacked floors with shaped nodes, status rings, VPN tunnels, live refresh, search, full screen and click-to-fly.
+Files Modified:
+* app/services/network_topology.py, app/services/discovery/aws_network.py (new), app/services/discovery/aws_discovery.py, app/services/demo/network_demo_telemetry.py (new), app/connectors/aws_security_hub.py, app/connectors/wazuh.py, app/connectors/splunk.py, app/connectors/webhook.py, app/api/v1/connectors.py, app/api/clinic/router.py, tests/test_network_topology.py, tests/test_aws_network_collector.py (new)
+* frontend/src/components/network/NetworkMap.tsx, frontend/src/components/network/map/{Graph3D,Graph2D,NodeDetailPanel}.tsx, frontend/src/components/network/map/palette.ts, frontend/src/pages/technology/NetworkPage.tsx, frontend/src/components/layout/AppSidebar.tsx, frontend/src/api.ts, frontend/src/test/network-map.test.tsx
+Dependencies Created/Updated:
+* frontend: `three` ^0.187.0 (already installed transitively, now explicit), `@types/three` ^0.187.0 (dev)
+Business Impact:
+* An owner or reviewer can open one page and see which device sits on which network, how offices, cloud and remote staff are joined by VPN, what is open to the internet and what needs attention, without reading a table.
+Next Recommended Task:
+* Verify against a real AWS account and a real Wazuh manager; give `wazuh.agent_status` an hourly inventory event so agent status refreshes; decide whether the map counts toward any plan tier.
+Blocked By:
+* None
+Affected Teams:
+* Backend
+* Frontend
+
+
+---
+
+Date: 2026-11-16
+Agent: Claude Fable 5.2 (Claude Code)
+Task: Remove the built-in test login and its password from the sign-in page
+Changes Made:
+* Removed the "Staging test account" quick sign-in box and its handler; the email and password are no longer in page code.
+* Added a source check that fails if a sign-in call or the password field is given a literal value.
+* Confirmed staging no longer serves the account; production still does until it is redeployed.
+Files Modified:
+* frontend/src/pages/Login.tsx, frontend/src/test/login-no-test-account.test.tsx (new)
+Dependencies Created/Updated:
+* None
+Business Impact:
+* A visitor can no longer sign in to a shared test account from the public sign-in page on staging.
+Next Recommended Task:
+* Owner: disable the staging-tester account or change its password, then promote the fix to production.
+Blocked By:
+* Owner: decision on the account; production promotion.
+Affected Teams:
+* Frontend
+* Security
+
+---
+
+Date: 2026-11-19
+Agent: Claude Fable 5.2 (Claude Code)
+Task: Push the work to git; replace the landing page video that showed invented figures
+Changes Made:
+* Committed and pushed the working tree to the public staging branch, leaving out the prospect lists, investor brief, legal drafts and video work folders.
+* Replaced the landing page video with the 20-second insurance-answers video (sample data tagged) and matched the surrounding wording.
+Files Modified:
+* frontend/public/videos/ (old video and poster removed, new pair added), frontend/src/pages/Landing.tsx, frontend/src/components/common/VideoModal.tsx, frontend/src/test/landing-positioning.test.tsx
+Dependencies Created/Updated:
+* None
+Business Impact:
+* The public landing page no longer shows a score, recovery time or compliance line that the product cannot back.
+Next Recommended Task:
+* Owner: promote the security fixes and this video to production.
+Blocked By:
+* Owner: production promotion; decision on how the private folders travel between machines.
+Affected Teams:
+* Frontend
+* Marketing
+
+---
+
+Date: 2026-11-29
+Agent: Claude Code (Fable 5.2)
+Task: Fix what is broken; found and fixed the contact-form lead loss.
+Changes Made:
+* Contact form no longer loses leads: added and registered the contact endpoint (the server returned 404 for it in production), 503 and a log line on a failed write, removed the false-success fallbacks in `api.ts` and `Contact.tsx`. ADR-013.
+* Declared `pytest-asyncio` and `pypdf`; pytest skips gitignored `scratch/` and `.venv_linux/`.
+* `subscribe_org` test fixture; five paywall-stale tests subscribe their organization. Two invariant tests no longer use a hardcoded Linux path.
+* Frontend test timeout 15 s; two lazy-chunk waits widened.
+Files Modified:
+* app/api/v1/__init__.py, app/api/v1/contact.py (new), app/schemas/contact.py (new)
+* frontend/src/api.ts, frontend/src/pages/Contact.tsx, frontend/vitest.config.ts
+* frontend/src/test/public-site.test.tsx, frontend/src/test/network-map.test.tsx
+* tests/conftest.py, tests/test_contact.py (new), tests/test_assessments.py, tests/test_integrations.py, tests/test_e2e_vertical_config.py
+* requirements.txt, pytest.ini, docs/HANDOFF.md, docs/agent_memory/ARCHITECTURE_DECISIONS.md, ACTIVE_CONTEXT.md
+Dependencies Created/Updated:
+* requirements.txt: pytest-asyncio>=0.23.0, pypdf>=5.0.0
+Verification:
+* Backend: 1849 passed, 1 failed, 6 skipped (`pytest -q`). Frontend: 560/560 (`vitest run`), `npx tsc -b` exit 0.
+* Contact page checked in a local browser with the API down: error shown, input kept, no "Message Received".
+Business Impact:
+* Until this is deployed, every inquiry sent through resilai.org/contact is discarded while the visitor is told it was received.
+Next Recommended Task:
+* Deploy API and site; confirm POST /api/v1/contact returns 201 in production.
+Blocked By:
+* Owner: deploy; the 403-vs-404 cross-tenant contract; rate limiting is switched off in `app/main.py`.
+Affected Teams:
+* Backend
+* Frontend
+* Growth
+
+---
+
+Date: 2026-12-05
+Agent: Claude Code (Fable 5.2)
+Task: Check our encryption against NSA's 2 December 2026 post-quantum advisory; add a compliance item and a differentiator.
+Changes Made:
+* Our own stack needed no change: AES-256-GCM field encryption; `resilai.org` and `api.resilai.org` negotiate TLS 1.3 with the hybrid group `X25519MLKEM768` (checked with `openssl s_client`). Certificates (RSA 2048) and Firebase Auth tokens are Google-managed.
+* Website check records TLS version, cipher and certificate key, marks the key against the advisory's CNSA 2.0 and CNSA 1.0 tables, and raises a low issue when the site negotiates below TLS 1.3. The panel shows it in the certificate detail line.
+* Compliance engine lists "NSA CNSA 2.0 (CNSS Policy 15)" as recommended for US organisations that handle DoD data or are government contractors, with a note on what ResilAI does and does not inventory.
+* Backend security audit and a security review of the staging diff were run. Findings are open and were reported to the owner in the session; they are not recorded in this public repo.
+Files Modified:
+* app/services/vuln_intel/web_scanner.py, app/services/governance/compliance_engine.py, app/services/demo/demo_stack.py
+* frontend/src/api.ts, frontend/src/components/techintel/WebAssetsPanel.tsx
+* tests/test_vuln_intel.py, tests/test_regional_frameworks.py, tests/test_governance.py, frontend/src/test/tech-intel.test.tsx
+* docs/HANDOFF.md, docs/agent_memory/ACTIVE_CONTEXT.md
+Dependencies Created/Updated:
+* None.
+Verification:
+* Backend full run: 1860 passed, 2 failed, 5 skipped. One failure was a stale framework count in `tests/test_governance.py`, fixed and its file re-run green (312 passed across the five affected test files). The other is the known 403-vs-404 cross-tenant test.
+* Frontend: `npx tsc -b` exit 0; `tech-intel.test.tsx` 33/33.
+* Real fetcher run against `https://resilai.org`: `protocol TLSv1.3`, `cert_key RSA 2048`, `cert_profile not_approved`.
+* Not checked in a browser.
+Business Impact:
+* A measured cryptographic inventory of the customer's public sites, mapped to NSA's tables: evidence instead of a checklist answer.
+Next Recommended Task:
+* Fix the audit findings before the next API deploy.
+Blocked By:
+* Owner: decision on the audit fixes; deploy.
+Affected Teams:
+* Backend
+* Frontend
+
+---
+
+Date: 2026-12-06
+Agent: Claude Code (Fable 5.2)
+Task: Fix the findings of the 5 December security audit.
+Changes Made:
+* Telemetry webhook: the HMAC secret was a literal in the source of a public repo. It now comes from `WEBHOOK_SECRET` and the route answers 503 when that is unset.
+* Tenant isolation: ownership checks on the `{org_id}` routes of continuous scoring, mobile, simulations (history and detail), decisions, policies (violations) and the three legacy technology routes. Control verification uses the caller's own organization instead of one shared fallback tenant.
+* Webhook delivery validates the target URL on every send, with the website check's public-address rule (also refuses 0.0.0.0/8, CGNAT and IPv4-mapped IPv6).
+* An API key can only write telemetry for its own organization (both SIEM ingest routes).
+* Stripe webhook events need a valid signature everywhere except a local machine. Roles are no longer read from the email text. Mock authentication is local only.
+* `npm audit fix`: `react-router` 7.18.7 and `re2js` 2.10.0.
+Files Modified:
+* app/core/security/webhooks.py, app/core/security/rbac.py, app/core/auth.py, app/core/config.py
+* app/api/billing.py, app/api/v1/{continuous_scoring,control_verification,decisions,governance_webhook,mobile,policies,simulations,technology,telemetry}.py
+* app/services/integrations.py, app/services/telemetry.py
+* tests/test_audit_fixes.py (new), tests/test_runtime_guardrails.py, tests/test_decisions_api.py, tests/test_technology_api.py, tests/test_vuln_intel.py
+* frontend/package-lock.json, docs/HANDOFF.md, docs/agent_memory/ACTIVE_CONTEXT.md
+Dependencies Created/Updated:
+* frontend lockfile only: react-router and react-router-dom 7.18.7, re2js 2.10.0. `package.json` unchanged.
+* New optional setting `WEBHOOK_SECRET`.
+Verification:
+* Backend: 1890 passed, 1 failed, 5 skipped. The failure is the known 403-vs-404 cross-tenant contract test.
+* Frontend: 560/560, `npx tsc -b` exit 0, `npm run build:production` succeeds.
+* Not exercised against a deployed environment.
+Business Impact:
+* Until the API is deployed, production still runs the code from before these fixes.
+Next Recommended Task:
+* Deploy the API. Then decide on per-organization webhook secrets with a replay window, and a server-issued ExternalId for the AWS role path.
+Blocked By:
+* Owner: deploy.
+Affected Teams:
+* Backend
+* Frontend
+* DevOps
+
+---
+
+Date: 2026-12-08
+Agent: Claude Code (Fable 5.2)
+Task: Deploy the API with the 6 December security fixes.
+Changes Made:
+* Deployed commit `d4665f0` with `scripts/deploy_cloud_run.sh`, from a clean worktree, to staging first and then to production. Both services now have 1 GiB memory.
+* `Dockerfile`: `pip wheel` no longer uses `--no-deps`, so the image build resolves one consistent dependency set.
+Files Modified:
+* Dockerfile
+* docs/HANDOFF.md, docs/agent_memory/ACTIVE_CONTEXT.md, docs/agent_memory/DEVOPS_STATE.md
+Dependencies Created/Updated:
+* None declared. The new images were built with the newest releases the unpinned `requirements.txt` allows (for example FastAPI 0.165.2, SQLAlchemy 2.1.10, cryptography 51.0.1, httpx 0.28.1).
+Verification:
+* The first staging build failed: `httpx 0.29.0` against `firebase-admin 7.8.0`, which pins `httpx==0.28.1`. Fixed in the Dockerfile, then both builds passed.
+* Production revision `airs-api-00103-cg7` and staging revision `airs-api-staging-00089-jbn` serve 100 percent of traffic.
+* On both hosts: `/health` 200; wrongly signed `POST /api/external/telemetry/webhook` 503 (401 before the deploy); `POST /api/v1/contact` with `{}` 422 (404 before); seven guarded `{org_id}` routes 401 without a token and with a junk token; no errors or out-of-memory kills in the logs.
+* Production loads 44 organizations at startup, the old revision loaded 82. The difference is documents this environment cannot decrypt, which are now skipped.
+* Not checked: anything behind a login, a real contact submission, the site.
+Business Impact:
+* The security fixes and the contact route are live. Leads are still not durable: `pilot_requests` exists only in the per-instance SQLite cache.
+Next Recommended Task:
+* Add `pilot_requests` to the durable mirror and give the owner a way to read leads. Then deploy the site.
+Blocked By:
+* Owner: decision on the lead storage fix and the site deploy.
+Affected Teams:
+* Backend
+* DevOps
+
+---
+
+Date: 2026-12-09
+Agent: Claude Code (Fable 5.2)
+Task: Keep contact and pilot submissions across restarts.
+Changes Made:
+* `pilot_requests` added to the durable mirror, so the contact, pilot-request and enterprise-lead routes copy each lead to Firestore on commit and the row is restored at startup.
+* Deployed commit `0809fff` to staging only.
+Files Modified:
+* app/db/durable_mirror.py
+* tests/test_durable_mirror.py
+* docs/HANDOFF.md, docs/agent_memory/ACTIVE_CONTEXT.md, docs/agent_memory/DEVOPS_STATE.md
+Dependencies Created/Updated:
+* None.
+Verification:
+* Backend: 1893 passed, 1 failed, 5 skipped. The failure is the known 403-vs-404 cross-tenant contract test. New test `test_inbound_lead_survives_a_restart`, one case per lead route.
+* Staging: a synthetic inquiry to `POST /api/v1/contact` got 201; its document was read back from `staging_mirror_pilot_requests`; after a forced restart the startup log showed `Durable mirror restored: {..., 'pilot_requests': 1}`. The restart was forced with a temporary service label, removed afterwards (revision `airs-api-staging-00092-w52`).
+* Not checked: production, the site.
+Business Impact:
+* Until the API is deployed to production, production still loses each lead at the next cold start.
+* Leads are stored in plain text in Firestore, like the other mirrored tables. No route or notification reads them.
+Next Recommended Task:
+* Deploy the API to production. Then give the owner a way to see new leads.
+Blocked By:
+* Owner: go-ahead for the production deploy.
+Affected Teams:
+* Backend
+* DevOps
+
+---
+
+Date: 2026-12-09
+Agent: Claude Code (Fable 5.2)
+Task: Close the product gaps named in an investor-fit review: add an inline, deterministic control for agent tool calls.
+Changes Made:
+* New standalone folder `resilai-guard/`: a stdio proxy between an MCP client and one MCP server. Fixed rules decide every `tools/call` (allow, deny, approve through a hook command). Tool definitions are pinned by hash on first sight; poisoned or changed definitions are hidden and their calls refused. Responses with instruction-override text are quarantined. Each run writes an HMAC-chained JSONL log, checked with `resilai-guard verify`.
+* `resilai-guard harden` lists a live server's tools, writes a default-deny policy (tools classified by name, findings labelled OWASP Agentic ASI01, ASI02, ASI04, ASI05) and replays probes against it. `--policy FILE` retests an edited policy and exits 1 on an open path.
+* `bench.py` measures the round trip of one call direct and through the proxy.
+Files Modified:
+* resilai-guard/resilai_guard.py, resilai-guard/test_resilai_guard.py, resilai-guard/bench.py, resilai-guard/pyproject.toml, resilai-guard/README.md
+* docs/HANDOFF.md, docs/agent_memory/ACTIVE_CONTEXT.md
+Dependencies Created/Updated:
+* None in `requirements.txt`. The folder's own `pyproject.toml` needs PyYAML.
+Verification:
+* `python3 -m pytest resilai-guard`: 14 passed, including the proxy end to end over stdio against a fake server and a duplicate-key request.
+* `bench.py` on the development laptop: 0.043 ms per call direct, 0.143 ms through the proxy (p99 0.407 ms); the proxy adds 0.10 ms at the median.
+* In front of one real MCP server (graphify 1.22.0, Linux): handshake, tool list of 10, `harden` (14 probes blocked), one allowed call answered, one unlisted call refused, both logs verified.
+* Not checked: a real client (Claude Desktop, Cursor), a server with write tools, Windows, HTTP transport (not supported). The backend suite was not rerun; no file under `app/` changed.
+Business Impact:
+* The review's claims did not match the code: the Logic Firewall is nine fixed patterns used only by its demo route, "MCP" in `app/` is the Splunk client, and no Garak, PyRIT or Promptfoo code exists here or in TrustCore. The guard is the first inline control in the repo.
+* Its response scan is four phrase patterns. It will score badly on a public prompt-injection dataset; the defensible claim is deterministic control of tool calls, not injection detection.
+* Nothing is published: no PyPI release, no separate repository, no launch, no outreach.
+Next Recommended Task:
+* Run the guard in front of a real MCP server from a real client, on Linux and Windows.
+Blocked By:
+* Owner: licence for the folder (the repo is AGPL-3.0), whether it gets its own repository, and whether the public positioning changes (`PRODUCT_MOAT.md` is unchanged).
+Affected Teams:
+* Backend
+
+---
+
+Date: 2026-12-10
+Agent: Claude Code (Fable 5.2)
+Task: Give `resilai-guard` the licence that suits a startup best (the owner left the choice to the agent).
+Changes Made:
+* `resilai-guard/` is now Apache-2.0: a permissive licence with an explicit patent grant, which company open-source policies accept; AGPL is commonly banned by such policies and would block drop-in adoption. The rest of the repository stays AGPL-3.0.
+* `resilai-guard/LICENSE` is the unmodified Apache-2.0 text (SHA-256 `cfc7749b...523d30`). `pyproject.toml` carries `license = "Apache-2.0"` and `license-files`, and its build floor is setuptools 77, which the SPDX string form needs. `resilai_guard.py` starts with an SPDX line.
+Files Modified:
+* resilai-guard/LICENSE, resilai-guard/pyproject.toml, resilai-guard/README.md, resilai-guard/resilai_guard.py
+* docs/HANDOFF.md, docs/agent_memory/ACTIVE_CONTEXT.md
+Dependencies Created/Updated:
+* Build requirement of the folder only: setuptools 77 or newer (was 68).
+Verification:
+* `python3 -m pytest resilai-guard`: 14 passed.
+* A wheel built from a copy of the folder shows `License-Expression: Apache-2.0` and ships `licenses/LICENSE`.
+* Not checked: legal review. The folder holds only code written for the owner and depends on PyYAML (MIT).
+Business Impact:
+* The guard can be adopted inside companies that ban AGPL tools. A competitor may also reuse it; that is the cost of a permissive licence.
+* Found in passing: the root `README.md` says "Proprietary, all rights reserved" and the root `LICENSE` is AGPL-3.0. One of them is wrong, and a reviewer will see it.
+Next Recommended Task:
+* Run the guard from a real client (Claude Desktop or Cursor) in front of a server with write tools, on Windows too.
+Blocked By:
+* Owner: which statement about the main repository's licence is true, whether the guard gets its own repository, and whether the public positioning changes.
+Affected Teams:
+* Backend
+
+---
+
+Date: 2026-12-10
+Agent: Claude Code (Fable 5.2)
+Task: Settle the main repository's licence statement, fix what is broken on GitHub, and bring production up to date before the site is sent to investors.
+Changes Made:
+* Root `README.md` says AGPL-3.0 (badge and licence line). It said "Proprietary"; `LICENSE` has been AGPL-3.0 since 2026-02-11 and the repository is public.
+* `.github/workflows/release.yml`: the Python heredoc inside a `run` block was not indented, so the file was invalid YAML. `.github/workflows/ci.yml`: `hashFiles()` in a job-level `if` is not allowed. GitHub rejected both files on every push.
+* Production API: revision `airs-api-00115-tew` runs the image staging has run since 9 Dec (built from `0809fff`). Deployed with no traffic and a `candidate` tag, checked, then given all traffic. No rebuild, no change to environment variables.
+* Production site: built from commit `7f890f7` in a clean worktree, rendered on the local Firebase emulator, uploaded to preview channel `vc-check`, then cloned to live.
+* Prepared the merge of `staging` into `main` as a pull request from branch `merge/staging-into-main` (one conflict, `frontend/src/pages/Landing.tsx`; staging's version taken, since staging already carries main's landing commit as `cf9d062`). Not merged: a direct push to `main` was not permitted in the session, so the owner decides.
+Files Modified:
+* README.md, .github/workflows/ci.yml, .github/workflows/release.yml
+* docs/HANDOFF.md, docs/agent_memory/ACTIVE_CONTEXT.md, docs/agent_memory/DEVOPS_STATE.md
+Dependencies Created/Updated:
+* None.
+Verification:
+* After the workflow fix, a push to `staging` started only `ci-deploy`, which passed; the two failed runs per commit are gone. The repaired tag script, run locally, prints `v3.0.1`.
+* Candidate revision and then `api.resilai.org`: `/health` 200, `POST /api/v1/contact` with `{}` 422, startup log lists `pilot_requests` among the mirrored tables, no error-level log lines, CORS preflight for the contact route allows `https://resilai.org`.
+* `resilai.org` in a browser: build stamp `7f890f7`, no console errors on `/` and `/contact`; 200 for `/`, `/contact`, `/pricing`, `/us`, `/pilot`, `/sitemap.xml` and the video file.
+* Not checked: anything behind a login, a real contact submission in production, the demo and staging sites (not redeployed).
+Business Impact:
+* The live site no longer loses contact-form leads at a cold start, shows an error when a message cannot be stored, and carries the sample-data tag and the replaced video.
+* Commits no longer show failed runs. The default branch shows the current code and licence only once the pull request is merged.
+Next Recommended Task:
+* Give the owner a way to see new leads. Set the GitHub description and website link.
+Blocked By:
+* Owner: repository description, the guard's own repository, public positioning.
+Affected Teams:
+* Backend
+* Frontend
+* DevOps
