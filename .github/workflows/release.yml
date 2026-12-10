@@ -37,28 +37,28 @@ jobs:
           fi
 
           NEXT_TAG="$(python - <<'PY'
-import re
-import subprocess
+          import re
+          import subprocess
 
-tags = subprocess.check_output(["git", "tag", "--list", "v*"], text=True).split()
-versions = []
-for t in tags:
-    m = re.match(r"^v(\d+)\.(\d+)(?:\.(\d+))?(?:[-].*)?$", t.strip())
-    if m:
-        major = int(m.group(1))
-        minor = int(m.group(2))
-        patch = int(m.group(3) or 0)
-        versions.append((major, minor, patch))
+          tags = subprocess.check_output(["git", "tag", "--list", "v*"], text=True).split()
+          versions = []
+          for t in tags:
+              m = re.match(r"^v(\d+)\.(\d+)(?:\.(\d+))?(?:[-].*)?$", t.strip())
+              if m:
+                  major = int(m.group(1))
+                  minor = int(m.group(2))
+                  patch = int(m.group(3) or 0)
+                  versions.append((major, minor, patch))
 
-if versions:
-    major, minor, patch = max(versions)
-    patch += 1
-else:
-    major, minor, patch = (0, 1, 0)
+          if versions:
+              major, minor, patch = max(versions)
+              patch += 1
+          else:
+              major, minor, patch = (0, 1, 0)
 
-print(f"v{major}.{minor}.{patch}")
-PY
-)"
+          print(f"v{major}.{minor}.{patch}")
+          PY
+          )"
 
           git tag -a "$NEXT_TAG" -m "Release $NEXT_TAG"
           git push origin "$NEXT_TAG"

@@ -22,7 +22,7 @@
   <a href="https://github.com/purvanshbhatt/AIRS/actions"><img src="https://img.shields.io/badge/CI%2FCD-Active-brightgreen.svg" alt="CI/CD Status"></a>
   <a href="https://resilai.org"><img src="https://img.shields.io/badge/Production-resilai.org-blue.svg" alt="Production"></a>
   <a href="https://staging.resilai.org"><img src="https://img.shields.io/badge/Staging-staging.resilai.org-orange.svg" alt="Staging"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Proprietary-blue.svg" alt="License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg" alt="License"></a>
   <a href="SECURITY.md"><img src="https://img.shields.io/badge/Scoring-Deterministic%20Evidence-emerald.svg" alt="Deterministic Scoring"></a>
 </p>
 
@@ -98,7 +98,7 @@ npm run dev
 
 ## 📜 License & Compliance
 
-Copyright © 2026 ResilAI Inc. All rights reserved. Proprietary software. See [LICENSE](LICENSE) for evaluation and audit licensing terms.
+Copyright © 2026 ResilAI Inc. Licensed under the GNU Affero General Public License v3.0, see [LICENSE](LICENSE). The [`resilai-guard/`](resilai-guard/) folder is licensed separately under Apache-2.0, see [resilai-guard/LICENSE](resilai-guard/LICENSE).
 
 ---
 
