@@ -3581,3 +3581,36 @@ Blocked By:
 * Owner: which statement about the main repository's licence is true, whether the guard gets its own repository, and whether the public positioning changes.
 Affected Teams:
 * Backend
+
+---
+
+Date: 2026-12-10
+Agent: Claude Code (Fable 5.2)
+Task: Settle the main repository's licence statement, fix what is broken on GitHub, and bring production up to date before the site is sent to investors.
+Changes Made:
+* Root `README.md` says AGPL-3.0 (badge and licence line). It said "Proprietary"; `LICENSE` has been AGPL-3.0 since 2026-02-11 and the repository is public.
+* `.github/workflows/release.yml`: the Python heredoc inside a `run` block was not indented, so the file was invalid YAML. `.github/workflows/ci.yml`: `hashFiles()` in a job-level `if` is not allowed. GitHub rejected both files on every push.
+* Production API: revision `airs-api-00115-tew` runs the image staging has run since 9 Dec (built from `0809fff`). Deployed with no traffic and a `candidate` tag, checked, then given all traffic. No rebuild, no change to environment variables.
+* Production site: built from commit `7f890f7` in a clean worktree, rendered on the local Firebase emulator, uploaded to preview channel `vc-check`, then cloned to live.
+* `main` merged up to `staging` (one conflict, `frontend/src/pages/Landing.tsx`; staging's version taken, since staging already carries main's landing commit as `cf9d062`).
+Files Modified:
+* README.md, .github/workflows/ci.yml, .github/workflows/release.yml
+* docs/HANDOFF.md, docs/agent_memory/ACTIVE_CONTEXT.md, docs/agent_memory/DEVOPS_STATE.md
+Dependencies Created/Updated:
+* None.
+Verification:
+* After the workflow fix, a push to `staging` started only `ci-deploy`, which passed; the two failed runs per commit are gone. The repaired tag script, run locally, prints `v3.0.1`.
+* Candidate revision and then `api.resilai.org`: `/health` 200, `POST /api/v1/contact` with `{}` 422, startup log lists `pilot_requests` among the mirrored tables, no error-level log lines, CORS preflight for the contact route allows `https://resilai.org`.
+* `resilai.org` in a browser: build stamp `7f890f7`, no console errors on `/` and `/contact`; 200 for `/`, `/contact`, `/pricing`, `/us`, `/pilot`, `/sitemap.xml` and the video file.
+* Not checked: anything behind a login, a real contact submission in production, the demo and staging sites (not redeployed).
+Business Impact:
+* The live site no longer loses contact-form leads at a cold start, shows an error when a message cannot be stored, and carries the sample-data tag and the replaced video.
+* The repository's default branch shows the current code and licence, and commits no longer show failed runs.
+Next Recommended Task:
+* Give the owner a way to see new leads. Set the GitHub description and website link.
+Blocked By:
+* Owner: repository description, the guard's own repository, public positioning.
+Affected Teams:
+* Backend
+* Frontend
+* DevOps

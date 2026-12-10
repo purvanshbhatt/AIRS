@@ -3,6 +3,10 @@ Date: 2026-11-16
 Status: Daily Backup Snapshot & Remote Backup Branch Synchronization Verified (backup, daily-sync, backup-sync synchronized with staging at cd264ef; workflow & test harness green)
 
 ## Recent Actions
+- 2026-12-10 Production brought up to date, GitHub repaired (the owner asked for both before the site goes to investors):
+  - API: staging's image (built from `0809fff`) promoted to production as revision `airs-api-00115-tew`, checked without traffic first, then given all traffic. The lead-storage fix is live. Rollback target `airs-api-00103-cg7`.
+  - Site: `resilai.org` now serves the build of commit `7f890f7` (insurance-answers video and "SAMPLE DATA" tag, contact-form error message, the frontend of `8b585a3`, CNSA detail line). Previous version kept in hosting channel `prev-live-dec05` until 2026-12-17.
+  - GitHub: `release.yml` and `ci.yml` were invalid and failed on every push; fixed. Root `README.md` says AGPL-3.0, matching `LICENSE`. `main` merged up to `staging`.
 - 2026-12-10 `resilai-guard/` licensed Apache-2.0 (owner's choice): `LICENSE` in the folder, SPDX `license` and `license-files` in its `pyproject.toml` (setuptools 77 or newer), an SPDX line in `resilai_guard.py`. The rest of the repo stays AGPL-3.0. Open: the root `README.md` says "Proprietary" while the root `LICENSE` is AGPL-3.0. Still nothing published.
 - 2026-12-09 `resilai-guard` added (code only, nothing published):
   - New standalone folder `resilai-guard/`: a stdio proxy between an MCP client and one MCP server. Fixed rules decide every `tools/call` (allow, deny, approve through a hook command); tool definitions are pinned by hash; poisoned or changed definitions are hidden and refused; responses with instruction-override text are quarantined; each run writes an HMAC-chained JSONL log. It imports nothing from `app/`.
