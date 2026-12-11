@@ -31,6 +31,26 @@ vi.mock('../../api');
 vi.mock('../../hooks/useActiveOrg');
 vi.mock('../../contexts/AuthContext');
 
+/**
+ * The bundled sample content on the Documents and Governance pages is shown
+ * only in the demo workspace. A real organisation sees its own data
+ * (covered in governance-documents-live.test.tsx).
+ */
+function enterDemoWorkspace() {
+  vi.spyOn(useActiveOrgHook, 'useActiveOrg').mockReturnValue({
+    orgId: 'demo-health-org',
+    orgName: 'Acme Health Systems (Demo)',
+    org: null,
+    orgs: [],
+    isDemo: true,
+    hasOrg: true,
+    loading: false,
+    selectOrg: vi.fn(),
+    resetOrg: vi.fn(),
+    refresh: vi.fn(),
+  } as any);
+}
+
 describe('Tier 2: Boundary & Corner Cases (R1 - R8)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -216,112 +236,74 @@ describe('Tier 2: Boundary & Corner Cases (R1 - R8)', () => {
   // =========================================================================
   // R3: Onboarding Boundaries
   // =========================================================================
-  describe('R3: Onboarding & Getting Started Boundaries', () => {
-    it('T2.R3.01: Step 1 with whitespace-only organization name keeps continue button disabled', async () => {
+  describe('R3: Onboarding Boundaries', () => {
+    it('T2.R3.01: Whitespace-only organisation name keeps the primary button disabled', async () => {
       const user = userEvent.setup();
       vi.mocked(api.getOrganizations).mockResolvedValue([]);
 
       renderWithRouter(<Onboarding />);
 
-      await waitFor(() => {
-        expect(screen.getByPlaceholderText(/e\.g\. Acme Health Systems/i)).toBeInTheDocument();
-      });
-
-      const nameInput = screen.getByPlaceholderText(/e\.g\. Acme Health Systems/i);
-      await user.clear(nameInput);
-      await user.type(nameInput, '     ');
-
-      const continueButton = screen.getByRole('button', { name: /continue to step 2/i });
-      expect(continueButton).toBeDisabled();
+      await user.type(await screen.findByLabelText(/organisation name/i), '     ');
+      expect(screen.getByRole('button', { name: /create my workspace/i })).toBeDisabled();
+      expect(api.createOrganization).not.toHaveBeenCalled();
     });
 
-    it('T2.R3.02: Rapid clicking on next/prev navigation handles state transitions cleanly', async () => {
+    it('T2.R3.02: Rapid clicking on industry cards leaves exactly one selected', async () => {
       const user = userEvent.setup();
       vi.mocked(api.getOrganizations).mockResolvedValue([]);
 
       renderWithRouter(<Onboarding />);
 
-      await waitFor(() => {
-        expect(screen.getByPlaceholderText(/e\.g\. Acme Health Systems/i)).toBeInTheDocument();
-      });
+      const healthcare = await screen.findByRole('radio', { name: /healthcare clinic/i });
+      const legal = screen.getByRole('radio', { name: /legal practice/i });
+      await user.click(legal);
+      await user.click(healthcare);
+      await user.click(legal);
+      await user.click(legal);
 
-      const nameInput = screen.getByPlaceholderText(/e\.g\. Acme Health Systems/i);
-      await user.clear(nameInput);
-      await user.type(nameInput, 'Metro Health');
-
-      const step2Btn = screen.getByRole('button', { name: /continue to step 2/i });
-      await user.click(step2Btn);
-
-      await waitFor(() => {
-        expect(screen.getByRole('button', { name: /back to profile/i })).toBeInTheDocument();
-      });
-
-      await user.click(screen.getByRole('button', { name: /back to profile/i }));
-
-      await waitFor(() => {
-        expect(screen.getByRole('heading', { name: /Start with Organization Readiness/i })).toBeInTheDocument();
-      });
+      expect(legal).toHaveAttribute('aria-checked', 'true');
+      expect(healthcare).toHaveAttribute('aria-checked', 'false');
     });
 
-    it('T2.R3.03: Navigating to Onboarding when already marked completed in localStorage still allows reviewing steps', async () => {
+    it('T2.R3.03: A stale "completed" flag in localStorage does not hide the screen for a user with no organisation', async () => {
       localStorage.setItem('resilai_onboarding_completed_default-org', 'true');
       vi.mocked(api.getOrganizations).mockResolvedValue([]);
 
       renderWithRouter(<Onboarding />);
 
-      await waitFor(() => {
-        expect(screen.getByRole('heading', { name: /Start with Organization Readiness/i })).toBeInTheDocument();
-      });
+      expect(await screen.findByRole('heading', { name: /set up your workspace/i })).toBeInTheDocument();
     });
 
-    it('T2.R3.04: Step 2 connector toggle toggles connection state and updates sync indicator', async () => {
-      const user = userEvent.setup();
+    it('T2.R3.04: Double-clicking the primary button creates the organisation once', async () => {
       vi.mocked(api.getOrganizations).mockResolvedValue([]);
+      let resolveCreate: (v: any) => void = () => {};
+      vi.mocked(api.createOrganization).mockReturnValue(new Promise((res) => { resolveCreate = res; }));
 
       renderWithRouter(<Onboarding />);
 
-      await waitFor(() => {
-        expect(screen.getByPlaceholderText(/e\.g\. Acme Health Systems/i)).toBeInTheDocument();
-      });
+      const nameInput = await screen.findByLabelText(/organisation name/i);
+      fireEvent.change(nameInput, { target: { value: 'Metro Health' } });
+      const btn = screen.getByRole('button', { name: /create my workspace/i });
+      fireEvent.click(btn);
+      fireEvent.click(btn);
 
-      const nameInput = screen.getByPlaceholderText(/e\.g\. Acme Health Systems/i);
-      await user.clear(nameInput);
-      await user.type(nameInput, 'Metro Health');
-      await user.click(screen.getByRole('button', { name: /continue to step 2/i }));
-
-      await waitFor(() => {
-        expect(screen.getByText('Microsoft 365 / Entra ID')).toBeInTheDocument();
-      });
-
-      const connectBtns = screen.getAllByRole('button', { name: /connect/i });
-      if (connectBtns.length > 0) {
-        await user.click(connectBtns[0]);
-      }
+      await waitFor(() => expect(btn).toBeDisabled());
+      expect(api.createOrganization).toHaveBeenCalledTimes(1);
+      resolveCreate({ id: 'org-metro', name: 'Metro Health' });
     });
 
-    it('T2.R3.05: Step 3 Evidence Ledger displays empty state if no telemetry events exist', async () => {
+    it('T2.R3.05: An API failure shows a message and keeps the typed name', async () => {
       const user = userEvent.setup();
       vi.mocked(api.getOrganizations).mockResolvedValue([]);
+      vi.mocked(api.createOrganization).mockRejectedValue(new Error('Server unavailable'));
 
       renderWithRouter(<Onboarding />);
 
-      await waitFor(() => {
-        expect(screen.getByPlaceholderText(/e\.g\. Acme Health Systems/i)).toBeInTheDocument();
-      });
+      await user.type(await screen.findByLabelText(/organisation name/i), 'Metro Health');
+      await user.click(screen.getByRole('button', { name: /create my workspace/i }));
 
-      const nameInput = screen.getByPlaceholderText(/e\.g\. Acme Health Systems/i);
-      await user.clear(nameInput);
-      await user.type(nameInput, 'Metro Health');
-      await user.click(screen.getByRole('button', { name: /continue to step 2/i }));
-
-      await waitFor(() => {
-        expect(screen.getByRole('button', { name: /continue to step 3/i })).toBeInTheDocument();
-      });
-      await user.click(screen.getByRole('button', { name: /continue to step 3/i }));
-
-      await waitFor(() => {
-        expect(screen.getByRole('heading', { name: /See What Can Be Verified/i })).toBeInTheDocument();
-      });
+      expect(await screen.findByRole('alert')).toHaveTextContent(/server unavailable/i);
+      expect(screen.getByLabelText(/organisation name/i)).toHaveValue('Metro Health');
     });
   });
 
@@ -400,6 +382,8 @@ describe('Tier 2: Boundary & Corner Cases (R1 - R8)', () => {
     });
 
     it('T2.R5.02: Failed remediation API call handles error without crashing component', async () => {
+      // The fix flow is simulated and exists only in the demo workspace.
+      enterDemoWorkspace();
       const mockReport = createMockDailyReadinessReport();
       vi.mocked(api.getDailyReadinessReport).mockResolvedValue(mockReport);
       vi.mocked(api.triggerProblemFix).mockRejectedValue(new Error('Network error'));
@@ -539,6 +523,7 @@ describe('Tier 2: Boundary & Corner Cases (R1 - R8)', () => {
   // =========================================================================
   describe('R7: Documents & Governance Boundaries', () => {
     it('T2.R7.01: Documents search filter narrows audit folders and reports in real time', async () => {
+      enterDemoWorkspace();
       renderWithRouter(<DocumentsPage />);
 
       await waitFor(() => {
@@ -566,6 +551,7 @@ describe('Tier 2: Boundary & Corner Cases (R1 - R8)', () => {
     });
 
     it('T2.R7.03: Copy evidence SHA-256 hash in Governance drift table provides feedback', async () => {
+      enterDemoWorkspace();
       vi.mocked(api.getGovernanceHealthIndex).mockResolvedValue(createMockGovernanceData() as any);
       vi.mocked(api.getApplicableFrameworks).mockResolvedValue(createMockFrameworks() as any);
 
@@ -585,6 +571,7 @@ describe('Tier 2: Boundary & Corner Cases (R1 - R8)', () => {
     });
 
     it('T2.R7.04: Governance framework search filter narrows down displayed frameworks', async () => {
+      enterDemoWorkspace();
       vi.mocked(api.getGovernanceHealthIndex).mockResolvedValue(createMockGovernanceData() as any);
       vi.mocked(api.getApplicableFrameworks).mockResolvedValue(createMockFrameworks() as any);
 
@@ -602,6 +589,7 @@ describe('Tier 2: Boundary & Corner Cases (R1 - R8)', () => {
     });
 
     it('T2.R7.05: Governance framework click selects framework and opens details', async () => {
+      enterDemoWorkspace();
       vi.mocked(api.getGovernanceHealthIndex).mockResolvedValue(createMockGovernanceData() as any);
       vi.mocked(api.getApplicableFrameworks).mockResolvedValue(createMockFrameworks() as any);
 

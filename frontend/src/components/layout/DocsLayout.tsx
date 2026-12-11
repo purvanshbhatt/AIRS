@@ -178,7 +178,7 @@ export default function DocsLayout() {
                                 <item.icon
                                     className={clsx('w-5 h-5 transition-transform group-hover:scale-105', isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500')}
                                 />
-                                <item.name
+                                {item.name}
                                 {isActive && (
                                     <span className="absolute right-0 top-1/4 bottom-1/4 w-1 bg-blue-600 dark:bg-blue-400 rounded-l" />
                                 )}
@@ -213,7 +213,8 @@ export default function DocsLayout() {
             </aside>
 
             {/* Main content wrapper */}
-            <div className="flex-1 flex flex-col lg:ml-64">
+            {/* min-w-0: wide code samples scroll inside their own box instead of widening the page on phones */}
+            <div className="flex-1 min-w-0 flex flex-col lg:ml-64">
                 {/* Top header */}
                 <header className="sticky top-0 z-30 flex items-center h-16 px-4 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 lg:px-6 shrink-0 shadow-sm backdrop-blur-sm">
                     <button

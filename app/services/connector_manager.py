@@ -17,12 +17,16 @@ from __future__ import annotations
 import json
 import logging
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Type
 
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger("airs.connector_manager")
+
+# A known event that is reported again has its "last reported" time updated at
+# most this often, so repeated manual syncs do not rewrite every row each time.
+_RESEEN_MIN_INTERVAL = timedelta(minutes=15)
 
 
 class ConnectorManagerError(Exception):
@@ -145,13 +149,7 @@ class ConnectorManager:
             # Instantiate connector implementation
             ConnectorClass = get_connector_class(connector.connector_type)
             credentials = self._decrypt_credentials(connector.encrypted_credentials)
-            cfg_raw = connector.config
-            if isinstance(cfg_raw, str):
-                config = json.loads(cfg_raw) if cfg_raw else {}
-            elif isinstance(cfg_raw, dict):
-                config = cfg_raw
-            else:
-                config = {}
+            config = self._config_dict(connector.config)
 
             impl = ConnectorClass(
                 connector_id=connector_id,
@@ -170,14 +168,35 @@ class ConnectorManager:
                 except Exception as ingest_err:
                     logger.warning("Event ingestion failed: %s", ingest_err)
 
-            # Update connector state
-            connector.status = (
-                ConnectorStatus.active.value if result.success
-                else ConnectorStatus.error.value
+            # Update connector state. A sync is also a check: record what it
+            # proved so the UI can say why a connector is (not) working.
+            sources = self._impl_sources(impl)
+            readable = any(state == "available" for state in sources.values())
+            if result.success:
+                # Signed in but nothing readable is degraded, not healthy.
+                check_status = "healthy" if (readable or not sources) else "degraded"
+                check_code = None if check_status == "healthy" else getattr(impl, "last_error_code", None)
+                summary = self._impl_summary(impl)
+                synced = f"Synced {result.events_ingested} record{'' if result.events_ingested == 1 else 's'}."
+                check_message = f"{summary} {synced}".strip()
+            else:
+                check_status = "unreachable"
+                check_code = getattr(impl, "last_error_code", None)
+                check_message = result.error_details or "Sync failed."
+
+            self._record_check(
+                connector,
+                status=check_status,
+                message=check_message,
+                code=check_code,
+                sources=sources,
+            )
+            connector.status = self._status_after_check(
+                connector_id, check_status, readable or result.events_ingested > 0
             )
             connector.last_sync_at = datetime.now(timezone.utc)
             connector.error_message = result.error_details
-            connector.health_status = "healthy" if result.success else "error"
+            connector.health_status = check_status if result.success else "error"
 
             # Update sync log
             sync_log.sync_completed_at = datetime.now(timezone.utc)
@@ -201,6 +220,12 @@ class ConnectorManager:
         except Exception as exc:
             connector.status = ConnectorStatus.error.value
             connector.error_message = str(exc)
+            self._record_check(
+                connector,
+                status="unreachable",
+                message=f"Sync could not run ({type(exc).__name__}).",
+                code="SYNC_FAILED",
+            )
             sync_log.sync_completed_at = datetime.now(timezone.utc)
             sync_log.status = "failed"
             sync_log.error_details = str(exc)
@@ -222,27 +247,153 @@ class ConnectorManager:
         Returns:
             ConnectorHealth dataclass.
         """
+        from app.connectors.base import ConnectorHealth
         from app.connectors.registry import get_connector_class
+        from app.models.connector import ConnectorStatus
 
         connector = self._get_connector(connector_id)
-        ConnectorClass = get_connector_class(connector.connector_type)
-        credentials = self._decrypt_credentials(connector.encrypted_credentials)
-        config = connector.config if connector.config else {}
 
-        impl = ConnectorClass(
-            connector_id=connector_id,
-            org_id=self.org_id,
-            credentials=credentials,
-            config=config,
-        )
+        impl = None
+        try:
+            ConnectorClass = get_connector_class(connector.connector_type)
+            impl = ConnectorClass(
+                connector_id=connector_id,
+                org_id=self.org_id,
+                credentials=self._decrypt_credentials(connector.encrypted_credentials),
+                config=self._config_dict(connector.config),
+            )
+            health = await impl.health_check()
+        except Exception as exc:
+            # A check must always end in a verdict, never an unverified connector.
+            logger.error(
+                "Health check crashed for connector %s: %s", connector_id, type(exc).__name__
+            )
+            health = ConnectorHealth(
+                status="unreachable",
+                message=f"The connection check could not run ({type(exc).__name__}).",
+            )
 
-        health = await impl.health_check()
+        sources = self._impl_sources(impl)
+        readable = any(state == "available" for state in sources.values())
+        code = None if health.status == "healthy" else getattr(impl, "last_error_code", None)
 
-        # Update connector health status
+        # Update connector health status and remember why
         connector.health_status = health.status
+        self._record_check(
+            connector,
+            status=health.status,
+            message=health.message,
+            code=code,
+            sources=sources,
+            checked_at=health.checked_at,
+        )
+        # A running sync sets the final status itself; a deactivated
+        # connector stays deactivated.
+        if connector.status not in (
+            ConnectorStatus.syncing.value,
+            ConnectorStatus.inactive.value,
+        ):
+            connector.status = self._status_after_check(connector_id, health.status, readable)
+            connector.error_message = (
+                None if connector.status == ConnectorStatus.active.value else health.message
+            )
         self.db.commit()
 
         return health
+
+    # ------------------------------------------------------------------
+    # Check bookkeeping
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _config_dict(raw: Any) -> Dict[str, Any]:
+        """Connector.config as a dict (the column may hold JSON text or None)."""
+        if isinstance(raw, dict):
+            return raw
+        if isinstance(raw, str) and raw:
+            try:
+                parsed = json.loads(raw)
+            except (json.JSONDecodeError, TypeError):
+                return {}
+            return parsed if isinstance(parsed, dict) else {}
+        return {}
+
+    @staticmethod
+    def _impl_sources(impl: Any) -> Dict[str, str]:
+        """Per-data-source availability, for connectors that report it."""
+        sources = getattr(impl, "sources", None)
+        if not isinstance(sources, dict):
+            return {}
+        return {str(name): str(state) for name, state in sources.items()}
+
+    @staticmethod
+    def _impl_summary(impl: Any) -> str:
+        summarize = getattr(impl, "status_summary", None)
+        if not callable(summarize):
+            return ""
+        try:
+            return str(summarize() or "")
+        except Exception:
+            return ""
+
+    def _record_check(
+        self,
+        connector,
+        status: str,
+        message: Optional[str],
+        code: Optional[str] = None,
+        sources: Optional[Dict[str, str]] = None,
+        checked_at: Optional[str] = None,
+    ) -> None:
+        """Store the outcome of the latest health check / sync in ``config.last_check``.
+
+        Holds only what is safe to show the user: a status, a plain-English
+        message, a stable code and per-source availability. Field names stay
+        clear of the secret markers in ``connector_secrets`` so the object
+        survives ``scrub_secrets``. The dict is reassigned (not mutated) so
+        SQLAlchemy sees the JSON column change.
+        """
+        updated = dict(self._config_dict(connector.config))
+        updated["last_check"] = {
+            "status": status,
+            "message": (message or "")[:600],
+            "code": code,
+            "checked_at": checked_at or datetime.now(timezone.utc).isoformat(),
+            "sources": dict(sources or {}),
+        }
+        connector.config = updated
+
+    def _has_ingested_data(self, connector_id: str) -> bool:
+        from app.models.telemetry_event import TelemetryEvent
+
+        try:
+            return (
+                self.db.query(TelemetryEvent.id)
+                .filter(
+                    TelemetryEvent.org_id == self.org_id,
+                    TelemetryEvent.connector_id == connector_id,
+                )
+                .first()
+                is not None
+            )
+        except Exception as exc:
+            logger.debug("Could not check ingested data for %s: %s", connector_id, exc)
+            return False
+
+    def _status_after_check(self, connector_id: str, check_status: str, has_data: bool) -> str:
+        """Lifecycle status once a check has run: never ``pending_auth``.
+
+        ``active`` when the connector is healthy, or degraded but still
+        delivering (a readable source now, or evidence already ingested).
+        Everything else is ``error``.
+        """
+        from app.models.connector import ConnectorStatus
+
+        if check_status == "healthy":
+            return ConnectorStatus.active.value
+        if check_status == "degraded" and (has_data or self._has_ingested_data(connector_id)):
+            return ConnectorStatus.active.value
+        return ConnectorStatus.error.value
 
     # ------------------------------------------------------------------
     # Listing & Retrieval
@@ -309,7 +460,8 @@ class ConnectorManager:
     ):
         """Update a connector's configuration.
 
-        Passing ``credentials`` replaces the encrypted secret blob and resets
+        Passing ``credentials`` merges them over the stored secret blob (keys
+        that are not sent keep their saved value), re-encrypts it and resets
         the connector to ``pending_auth`` so the next health check / sync
         re-validates the new secrets (unless ``status`` is given explicitly).
 
@@ -324,11 +476,22 @@ class ConnectorManager:
         if display_name is not None:
             connector.display_name = display_name
         if config is not None:
-            connector.config = scrub_secrets(config)
+            new_config = scrub_secrets(config) or {}
+            # The last check result is ours, not the form's: keep it unless
+            # new credentials make it stale.
+            previous_check = self._config_dict(connector.config).get("last_check")
+            if previous_check and not credentials:
+                new_config = {**new_config, "last_check": previous_check}
+            else:
+                new_config.pop("last_check", None)
+            connector.config = new_config
         if sync_interval_minutes is not None:
             connector.sync_interval_minutes = sync_interval_minutes
         if credentials:
-            connector.encrypted_credentials = self._encrypt_credentials(credentials)
+            # The form leaves secret fields blank to mean "keep the saved
+            # value", so merge over what is stored instead of replacing it.
+            merged = {**self._decrypt_credentials(connector.encrypted_credentials), **credentials}
+            connector.encrypted_credentials = self._encrypt_credentials(merged)
             connector.permissions_validated = False
             connector.health_status = "unknown"
             if status is None:
@@ -352,6 +515,24 @@ class ConnectorManager:
         self.db.commit()
 
         logger.info("Connector deactivated: %s (org=%s)", connector_id, self.org_id)
+
+    def delete_connector(self, connector_id: str) -> Dict[str, int]:
+        """Erase a connector: its encrypted keys, sync history, ingested
+        events and the evidence records built from them, in SQL and in the
+        durable mirror. Use ``update_connector(status="inactive")`` to pause
+        a connector without erasing anything.
+
+        Raises ``ConnectorNotFoundError`` when this organization has no such
+        connector, and ``ErasureError`` when a stored copy could not be removed.
+        """
+        from app.services.data_erasure import erase_connector
+
+        try:
+            removed = erase_connector(self.db, self.org_id, connector_id)
+        except LookupError as exc:
+            raise ConnectorNotFoundError(str(exc)) from exc
+        logger.info("Connector deleted: %s (org=%s)", connector_id, self.org_id)
+        return removed
 
     # ------------------------------------------------------------------
     # Permission Validation
@@ -465,9 +646,25 @@ class ConnectorManager:
             ``TelemetryEvent`` (legacy table count). Evidence ledger
             counts are logged separately.
         """
+        from app.models.connector import Connector
         from app.models.telemetry_event import TelemetryEvent
 
+        # The connector may have been removed while this sync was reading the
+        # source system. Nothing may be stored for a connector that is gone.
+        # Events that arrive with no connector id are not tied to a connector
+        # row, so there is nothing to have been removed.
+        still_there = connector_id is None or (
+            self.db.query(Connector.id)
+            .filter(Connector.id == connector_id, Connector.org_id == self.org_id)
+            .first()
+        )
+        if not still_there:
+            logger.info("Connector %s was removed during its sync; events discarded", connector_id)
+            return 0
+
         ingested = 0
+        refreshed = 0
+        seen_now = datetime.now(timezone.utc)
         for event in events:
             # Idempotency check (legacy telemetry table)
             existing = (
@@ -480,6 +677,21 @@ class ConnectorManager:
                 .first()
             )
             if existing:
+                # A finding, backup job or agent keeps the same id on every
+                # sync. Keep one row, but record that the source still reports
+                # it and store its current result; otherwise the row keeps its
+                # first result and leaves every 24-hour view a day later.
+                changed = existing.payload_hash != event.payload_hash
+                if changed:
+                    existing.payload = json.dumps(event.payload)
+                    existing.payload_hash = event.payload_hash
+                    existing.severity = event.severity
+                last = existing.last_seen_at
+                if last is not None and last.tzinfo is None:
+                    last = last.replace(tzinfo=timezone.utc)
+                if changed or last is None or seen_now - last >= _RESEEN_MIN_INTERVAL:
+                    existing.last_seen_at = seen_now
+                    refreshed += 1
                 continue
 
             record = TelemetryEvent(
@@ -495,11 +707,11 @@ class ConnectorManager:
             self.db.add(record)
             ingested += 1
 
-        if ingested > 0:
+        if ingested > 0 or refreshed > 0:
             self.db.commit()
             logger.info(
-                "Ingested %d events from connector %s (org=%s)",
-                ingested, connector_id, self.org_id,
+                "Ingested %d new and refreshed %d known events from connector %s (org=%s)",
+                ingested, refreshed, connector_id, self.org_id,
             )
 
         # ── Evidence Registry ingestion (ADR-009) ──────────────────
@@ -565,16 +777,7 @@ class ConnectorManager:
             except ValueError:
                 severity = EvidenceSeverity.INFO
 
-            # Parse the event timestamp; fall back to "now" if missing.
-            from datetime import datetime, timezone as _tz
-            ts: datetime
-            if event.timestamp:
-                try:
-                    ts = datetime.fromisoformat(event.timestamp.replace("Z", "+00:00"))
-                except (ValueError, TypeError):
-                    ts = datetime.now(_tz.utc)
-            else:
-                ts = datetime.now(_tz.utc)
+            ts = self._evidence_timestamp(event)
 
             evidence = NormalizedEvidence(
                 source_connector=event.source_system,
@@ -609,6 +812,70 @@ class ConnectorManager:
             summary.get("new", 0), summary.get("duplicates", 0),
             connector_id, self.org_id,
         )
+
+    # Payload fields holding the source system's own time for a record, most
+    # specific first (Security Hub: UpdatedAt / CreatedAt).
+    _PAYLOAD_TIME_KEYS = ("updated_at", "last_observed_at", "created_at", "first_observed_at")
+
+    @staticmethod
+    def _parse_time(value: Any) -> Optional[datetime]:
+        if isinstance(value, datetime):
+            parsed = value
+        elif isinstance(value, str) and value.strip():
+            try:
+                parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+            except ValueError:
+                return None
+        else:
+            return None
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+    def _evidence_timestamp(self, event) -> datetime:
+        """Timestamp bound into an event's evidence-ledger hash.
+
+        The ledger hash covers source + timestamp + payload, and the ledger
+        is de-duplicated on that hash. Stamping an event that carries no time
+        of its own with "now" gave an unchanged finding a new hash on every
+        sync, so each sync stored it again. The timestamp must therefore be
+        the same every time the same record is seen:
+
+          1. the event's own timestamp;
+          2. the source system's time inside the payload;
+          3. when this record (org + source system + native id) was first
+             stored in telemetry;
+          4. "now", only for a record that has never been stored.
+        """
+        parsed = self._parse_time(getattr(event, "timestamp", None))
+        if parsed is not None:
+            return parsed
+
+        payload = event.payload if isinstance(event.payload, dict) else {}
+        for key in self._PAYLOAD_TIME_KEYS:
+            parsed = self._parse_time(payload.get(key))
+            if parsed is not None:
+                return parsed
+
+        if getattr(event, "source_event_id", None):
+            from app.models.telemetry_event import TelemetryEvent
+
+            try:
+                first_stored = (
+                    self.db.query(TelemetryEvent.created_at)
+                    .filter(
+                        TelemetryEvent.org_id == self.org_id,
+                        TelemetryEvent.source_system == event.source_system,
+                        TelemetryEvent.source_event_id == event.source_event_id,
+                    )
+                    .order_by(TelemetryEvent.created_at.asc())
+                    .first()
+                )
+            except Exception:  # lookup is best-effort; never block ingestion
+                first_stored = None
+            parsed = self._parse_time(first_stored[0]) if first_stored else None
+            if parsed is not None:
+                return parsed
+
+        return datetime.now(timezone.utc)
 
     def _ensure_adapter_registered(self, events) -> None:
         """Register the appropriate ``EvidenceAdapter`` for the connector.
@@ -649,3 +916,42 @@ class ConnectorManager:
         # register lazily via a generic adapter once implemented; for
         # now the confidence endpoint will report them as 0, which is
         # the documented acceptable behaviour.
+
+
+def encrypt_plaintext_credentials(db: Session) -> int:
+    """Encrypt connector credentials that older code stored unencrypted.
+
+    Two legacy shapes exist: a plain JSON object, and (Splunk HEC) a bare
+    token string. Rows already holding an AES-GCM envelope are left alone.
+    Does nothing when no encryption key is configured. Returns rows upgraded.
+    """
+    from app.core.security.connector_encryption import (
+        _get_connector_encryption_service,
+        encrypt_value,
+    )
+    from app.models.connector import Connector
+
+    if not _get_connector_encryption_service().enabled:
+        return 0
+
+    upgraded = 0
+    for connector in db.query(Connector).filter(Connector.encrypted_credentials.isnot(None)).all():
+        stored = connector.encrypted_credentials
+        if not stored:
+            continue
+        try:
+            parsed = json.loads(stored)
+        except (json.JSONDecodeError, TypeError):
+            parsed = None
+        if isinstance(parsed, dict) and "encrypted_blob" in parsed:
+            continue  # already encrypted
+        if isinstance(parsed, dict):
+            plaintext = stored
+        else:
+            plaintext = json.dumps({"hec_token": stored})
+        connector.encrypted_credentials = encrypt_value(plaintext)
+        upgraded += 1
+    if upgraded:
+        db.commit()
+        logger.info("Encrypted %d connector credential rows that were stored unencrypted", upgraded)
+    return upgraded

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from typing import List
 
 from app.db.database import get_db
-from app.core.auth import require_auth
+from app.core.auth import require_auth, require_org_access
 from app.services.continuous_scoring import ContinuousScoringEngine
 from app.schemas.score_snapshot import (
     ContinuousScoreResponse, 
@@ -26,6 +26,7 @@ async def get_continuous_score(
     user=Depends(require_auth)
 ):
     """Get the current live continuous governance score."""
+    require_org_access(db, user, org_id)
     engine = ContinuousScoringEngine(db)
     result = engine.calculate_continuous_score(org_id)
     return result
@@ -39,6 +40,7 @@ async def get_score_timeline(
     user=Depends(require_auth)
 ):
     """Get chronological score history for an organization."""
+    require_org_access(db, user, org_id)
     engine = ContinuousScoringEngine(db)
     snapshots = engine.get_score_timeline(org_id, limit=limit)
     return {"snapshots": snapshots}
@@ -51,6 +53,7 @@ async def take_score_snapshot(
     user=Depends(require_auth)
 ):
     """Take a manual score snapshot."""
+    require_org_access(db, user, org_id)
     engine = ContinuousScoringEngine(db)
     snapshot = engine.take_snapshot(
         org_id=org_id, 
@@ -67,6 +70,7 @@ async def detect_score_drift(
     user=Depends(require_auth)
 ):
     """Detect score drift between current continuous score and last snapshot."""
+    require_org_access(db, user, org_id)
     engine = ContinuousScoringEngine(db)
     drift = engine.detect_score_drift(org_id)
     return drift
@@ -79,4 +83,5 @@ async def get_framework_coverage(
     user=Depends(require_auth)
 ):
     """Get framework coverage matrix (stubbed for now)."""
+    require_org_access(db, user, org_id)
     return {"status": "Not Implemented Yet"}

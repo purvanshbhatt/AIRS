@@ -95,9 +95,10 @@ def verify_firebase_token(token: str) -> dict:
             "name": decoded.get("name"),
         }
     except ImportError:
-        # Firebase Admin not installed
-        if settings.is_prod:
-            logger.error("Firebase Admin SDK not installed in production — cannot verify tokens.")
+        # Firebase Admin not installed. Mock auth is for a developer's machine only:
+        # standby deployments are reachable from the internet too.
+        if not settings.is_local:
+            logger.error("Firebase Admin SDK not installed outside local — cannot verify tokens.")
             raise _create_auth_error(
                 "AUTH_CONFIG_ERROR",
                 "Authentication service unavailable. Contact administrator.",
@@ -294,4 +295,20 @@ __all__ = [
     "RequiredUser",
     "get_user_org_id",
 ]
+
+
+def require_org_access(db, user: Optional["User"], org_id: str):
+    """Return the organization if ``user`` owns it, else raise 404.
+
+    For endpoints that take an organization id in the path or query string:
+    being signed in is not enough, the caller must own that organization.
+    404 (not 403) so the response does not confirm that the id exists.
+    """
+    from fastapi import HTTPException
+    from app.services.organization import OrganizationService
+
+    org = OrganizationService(db, owner_uid=user.uid if user else None).get(org_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    return org
 

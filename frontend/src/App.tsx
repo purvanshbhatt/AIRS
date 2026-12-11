@@ -22,14 +22,20 @@ import Pricing from './pages/Pricing';
 import Contact from './pages/Contact';
 import SecurityPage from './pages/Security';
 import PilotPage from './pages/Pilot';
+import InsuranceRenewalPage from './pages/InsuranceRenewal';
+import DataAccessPage from './pages/DataAccess';
 import StatusPage from './pages/Status';
+import RegionLanding from './pages/RegionLanding';
+import { RouteSEO } from './components/common/RouteSEO';
 import AuditorView from './pages/AuditorView';
 import Onboarding from './pages/Onboarding';
+import NewOrg from './pages/NewOrg';
 import LegalDefenseGuide from './pages/solutions/LegalDefenseGuide';
 import HealthcareDefenseGuide from './pages/solutions/HealthcareDefenseGuide';
 
 // MORNING OPERATIONS
 import TodayPage from './features/readiness/TodayPage';
+import TodayPageV2, { DASHBOARD_V2_FLAG } from './features/readiness/TodayPageV2';
 import NeedsAttentionPage from './features/readiness/NeedsAttentionPage';
 import RecoveryReadinessPage from './features/readiness/RecoveryReadinessPage';
 import DocumentsPage from './pages/Documents';
@@ -49,6 +55,7 @@ import AIPage from './pages/technology/AIPage';
 
 // LEGACY & PLATFORM
 import ReportsPage from './pages/Reports';
+import InsuranceAnswerPackPage from './pages/questionnaires/InsuranceAnswerPackPage';
 import { EvidenceNetwork } from './pages/EvidenceNetwork';
 import ComplianceDrift from './pages/ComplianceDrift';
 import ReliabilityDashboard from './pages/ReliabilityDashboard';
@@ -74,6 +81,30 @@ function ApiConfigBanner() {
   );
 }
 
+/**
+ * Morning brief V2 gate.
+ * - localStorage resilai_dashboard_v2 = 'false'  -> classic view, even on staging (explicit opt-out)
+ * - localStorage resilai_dashboard_v2 = 'true'   -> V2 anywhere (preview)
+ * - otherwise V2 only on staging builds (VITE_APP_ENV === 'staging').
+ * Vitest loads .env (VITE_APP_ENV=staging) under MODE 'test', so tests default to the
+ * classic view unless they set the flag.
+ */
+export function shouldUseMorningBriefV2(): boolean {
+  let flag: string | null = null;
+  try {
+    flag = typeof window !== 'undefined' ? window.localStorage.getItem(DASHBOARD_V2_FLAG) : null;
+  } catch {
+    flag = null;
+  }
+  if (flag === 'false') return false;
+  if (flag === 'true') return true;
+  return import.meta.env.VITE_APP_ENV === 'staging' && import.meta.env.MODE !== 'test';
+}
+
+export function MorningBriefRoute() {
+  return shouldUseMorningBriefV2() ? <TodayPageV2 /> : <TodayPage />;
+}
+
 function MainAppRoutes() {
   return (
     <ProtectedRoute>
@@ -82,12 +113,13 @@ function MainAppRoutes() {
         
         <Route element={<RequireOrganization><AppLayout /></RequireOrganization>}>
           {/* EXECUTIVE BRIEFING & MORNING OPERATIONS */}
-          <Route path="/morning-brief" element={<TodayPage />} />
+          <Route path="/morning-brief" element={<MorningBriefRoute />} />
           <Route path="/needs-attention" element={<NeedsAttentionPage />} />
           <Route path="/recovery" element={<RecoveryReadinessPage />} />
           <Route path="/documents" element={<DocumentsPage />} />
           <Route path="/governance" element={<GovernancePage />} />
           <Route path="/connectors" element={<ConnectorsPage />} />
+          <Route path="/new-org" element={<NewOrg />} />
           <Route path="/yesterday" element={<ActivityPage />} />
           
           {/* IT WORKSPACE & TECHNOLOGY OPERATIONS */}
@@ -103,6 +135,7 @@ function MainAppRoutes() {
 
           {/* PLATFORM */}
           <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/questionnaires/insurance" element={<InsuranceAnswerPackPage />} />
           <Route path="/activity" element={<EvidenceNetwork />} />
           <Route path="/activity/compliance-drift" element={<ComplianceDrift />} />
           <Route path="/technology/intelligence" element={<TechnologyIntelligence />} />
@@ -125,7 +158,7 @@ function MainAppRoutes() {
           <Route path="/explore/verification" element={<Navigate to="/activity" replace />} />
           <Route path="/explore/evidence" element={<Navigate to="/activity" replace />} />
           <Route path="/explore/systems" element={<Navigate to="/identity" replace />} />
-          <Route path="/explore/integrations" element={<Navigate to="/ai" replace />} />
+          <Route path="/explore/integrations" element={<Navigate to="/connectors" replace />} />
           <Route path="/explore/history" element={<Navigate to="/yesterday" replace />} />
 
           <Route path="/admin/integrations" element={<Navigate to="/connectors" replace />} />
@@ -225,6 +258,7 @@ export default function App() {
             <VerticalProvider>
               <ToastProvider>
                 <VerticalRouteSync />
+                <RouteSEO />
                 <AuthRedirectHandler />
                 <ApiConfigBanner />
                 <DiagnosticsFooter />
@@ -235,6 +269,17 @@ export default function App() {
                   <Route path="/healthcare" element={<Landing defaultVertical="healthcare" />} />
                   <Route path="/legal" element={<Landing defaultVertical="legal" />} />
                   <Route path="/general" element={<Landing defaultVertical="general" />} />
+
+                  {/* Regional pages: one per market, each with its own laws and frameworks */}
+                  <Route path="/us" element={<RegionLanding path="/us" />} />
+                  <Route path="/europe" element={<RegionLanding path="/europe" />} />
+                  <Route path="/gulf" element={<RegionLanding path="/gulf" />} />
+                  <Route path="/australia" element={<RegionLanding path="/australia" />} />
+                  <Route path="/eu" element={<Navigate to="/europe" replace />} />
+                  <Route path="/uk" element={<Navigate to="/europe" replace />} />
+                  <Route path="/gcc" element={<Navigate to="/gulf" replace />} />
+                  <Route path="/middle-east" element={<Navigate to="/gulf" replace />} />
+                  <Route path="/au" element={<Navigate to="/australia" replace />} />
                   <Route path="/readiness" element={<Navigate to="/morning-brief" replace />} />
                   <Route path="/login" element={<Login />} />
                   <Route path="/about" element={<About />} />
@@ -245,6 +290,8 @@ export default function App() {
                   <Route path="/contact" element={<Contact />} />
                   <Route path="/security" element={<SecurityPage />} />
                   <Route path="/pilot" element={<PilotPage />} />
+                  <Route path="/insurance-renewal" element={<InsuranceRenewalPage />} />
+                  <Route path="/trust/data-access" element={<DataAccessPage />} />
                   <Route path="/status" element={<StatusPage />} />
                   <Route path="/auditor" element={<AuditorView />} />
 

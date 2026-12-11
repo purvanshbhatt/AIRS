@@ -82,9 +82,10 @@ class TestOrganizations:
         findings = findings_resp.json()
         assert len(findings) >= 1
 
-    def test_get_org_remediations_returns_items(self, client):
+    def test_get_org_remediations_returns_items(self, client, subscribe_org):
         org_resp = client.post("/api/orgs", json={"name": "Remediation Org"})
         org_id = org_resp.json()["id"]
+        subscribe_org(org_id)
 
         assessment_resp = client.post(
             f"/api/orgs/{org_id}/assessments",
@@ -111,9 +112,10 @@ class TestOrganizations:
         target = next(item for item in data["items"] if item["title"] == "Close exposed management port")
         assert target["status"] == "open"
 
-    def test_patch_remediation_updates_status_and_owner(self, client):
+    def test_patch_remediation_updates_status_and_owner(self, client, subscribe_org):
         org_resp = client.post("/api/orgs", json={"name": "Remediation Update Org"})
         org_id = org_resp.json()["id"]
+        subscribe_org(org_id)
 
         assessment_resp = client.post(
             f"/api/orgs/{org_id}/assessments",

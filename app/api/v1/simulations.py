@@ -10,7 +10,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.core.auth import User, require_auth, get_user_org_id
+from app.core.auth import User, require_auth, get_user_org_id, require_org_access
 from app.db.database import get_db
 from app.models.simulation_result import SimulationCategory
 from app.schemas.simulation import (
@@ -142,6 +142,7 @@ async def get_simulation_history(
     user: User = Depends(require_auth),
     db: Session = Depends(get_db),
 ):
+    require_org_access(db, user, org_id)
     engine = ThreatSimulationEngine(db)
 
     cat_enum = None
@@ -178,4 +179,5 @@ async def get_simulation_detail(
     ).first()
     if not result:
         raise HTTPException(status_code=404, detail="Simulation result not found")
+    require_org_access(db, user, result.org_id)
     return SimulationResultResponse.model_validate(result)
