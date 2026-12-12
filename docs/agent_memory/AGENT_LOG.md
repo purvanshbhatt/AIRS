@@ -3614,3 +3614,30 @@ Affected Teams:
 * Backend
 * Frontend
 * DevOps
+
+Date: 2026-12-12
+Agent: Claude Code (Opus 5.5)
+Task: Fix what an investor would find lacking in production, keep GCP cost low, make a demo video, bring GitHub's default branch up to date.
+Changes Made:
+* `app/api/v1/contact.py`: schedule-config no longer lists offices that do not exist; host address is the `.org` one the site shows. `tests/test_contact.py` updated.
+* `About.tsx`, `Pricing.tsx` (seats fallback 0 claimed), `frontend/public/llms.txt` (no case studies, no AWS standby), `README.md` (no "Inc.").
+* `tests/test_backend_contract_verification.py`: cross-org access accepts 403 or 404 (the API answers 404). `ci.yml` and `deploy.yml` no longer ignore pytest failures.
+* `scripts/deploy_cloud_run.sh` and `.ps1`: default one instance.
+* Deployed: staging `airs-api-staging-00093-k2c`; production `airs-api-00117-vom` from the same digest, no-traffic candidate checked first. Site built in a clean worktree, preview channel `vc-dec12` checked, live backed up to `prev-live-dec10`, then promoted.
+* GCP: `orchestrator` and `researcher` Cloud Run services capped at one instance.
+* Demo video in untracked `brag-output-2026-12-12-174328/` from the local sandbox org; 12-digit account numbers replaced with a fictional one before capture.
+Verification:
+* Backend 1908 passed, 0 failed. `tsc -b` clean; vitest 441 passed. `api.resilai.org/health` 200; schedule-config returns no offices; contact `{}` 422; CORS preflight 204. `resilai.org` serves `index-CU2CV6aB.js`, pricing shows "0 / 50 Claimed", the old About line is gone.
+* Not checked: anything behind a login, a real contact submission, the demo and staging sites.
+Business Impact:
+* Nothing on the public site or API claims offices, a team, customers, case studies, seats or a company that do not exist.
+* Cloud Run cannot scale past one instance per service.
+Next Recommended Task:
+* Workload Identity Federation for GitHub deploys (owner's yes needed). Redeploy or unlink `demo.resilai.org`.
+Blocked By:
+* Owner: deleting the two unused services, API key restriction, budget alert, repository description.
+Affected Teams:
+* Backend
+* Frontend
+* DevOps
+

@@ -13,7 +13,7 @@ Container Registries:
 Deployment & DR Infrastructure:
 - Container Specification: `Dockerfile` (Multi-stage python:3.11-slim, non-root resilai user)
 - GCP Cloud Run Deploy: `scripts/deploy_cloud_run.sh` / `scripts/deploy_cloud_run.ps1`
-- Last API deploys, `MEMORY=1Gi` on both services: production 2026-12-10, revision `airs-api-00115-tew`, staging's image promoted without a rebuild (built from `0809fff`; rollback target `airs-api-00103-cg7`, commit `d4665f0`); staging 2026-12-09, commit `0809fff`, revision `airs-api-staging-00092-w52`. Last production site deploy: 2026-12-10, commit `7f890f7`, hosting target `marketing`. `boto3` needs more than 512 MiB. Deploy from a clean worktree: `.gcloudignore` does not exclude `.env` or untracked local folders.
+- Last API deploys, `MEMORY=1Gi` and at most 1 instance on both services: production 2026-12-12, revision `airs-api-00117-vom`, staging's image promoted without a rebuild (built from `4369cd5`; rollback target `airs-api-00115-tew`); staging 2026-12-12, commit `4369cd5`, revision `airs-api-staging-00093-k2c`. Last production site deploy: 2026-12-12, commit `4369cd5`, hosting target `marketing`. `boto3` needs more than 512 MiB. Deploy from a clean worktree: `.gcloudignore` does not exclude `.env` or untracked local folders.
 - Image build resolves all requirements together (`pip wheel` without `--no-deps`). `requirements.txt` has no upper bounds, so each build takes the newest releases.
 - AWS App Runner Spec: `aws/apprunner.yaml`
 - AWS ECR Deployment Script: `aws/ecr_deploy.sh`
@@ -36,7 +36,7 @@ Deployment & DR Infrastructure:
 Credit & Cost Optimization (Zero-Idle-Burn Enforcement):
 - Testing & Development Principle: Scale-to-zero compute and strictly capped storage across all environments while testing and building.
 - GCP Cloud Run CPU Throttling: Enforced `--cpu-throttling` and `--min-instances 0` on all Cloud Run services (`airs-api`, `airs-api-staging`) in `scripts/deploy_cloud_run.sh` and `scripts/deploy_cloud_run.ps1` to prevent continuous idle CPU billing.
-- GCP Artifact Registry Lifecycle: Configured cleanup policies on `cloud-run-source-deploy` and `mcp-cloud-run-deployments` to keep only the 5 most recent versioned packages and delete unneeded packages older than 14 days, preventing ongoing storage fee accumulation.
+- GCP Artifact Registry: no cleanup policy is set on `gcr.io`, `cloud-run-source-deploy` or `mcp-cloud-run-deployments` (checked 2026-12-11, 10.2 GiB in total). An earlier note here said policies existed; they do not.
 - GCP Cloud Storage Lifecycle: Configured 14-day automated object expiration on ephemeral build and source buckets (`run-sources-*`, `*_cloudbuild`, `*-source-bucket`). Production report bucket (`airs-reports-*`) remains preserved.
 - AWS Budget & Alerting: Created AWS Budget (`ResilAI-Cost-Safeguard`) on account `505467908065` capping monthly development spend at $50 USD with automated email notifications to `purvansh@resilai.org` at 50% ($25) and 80% ($40) thresholds.
 - AWS Resource Idle Audit: Audited AWS account `505467908065` via `Resilai_admin` profile: 0 EC2, 0 RDS, 0 NAT Gateways, 0 active App Runner instances ($0.00/hr idle burn rate).
