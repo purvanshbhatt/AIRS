@@ -21,7 +21,8 @@ def test_contact_schedule_config(client):
     assert data["calendar_url"] == GOOGLE_CALENDAR_URL
     assert data["duration_minutes"] == 15
     assert len(data["available_slots"]) >= 4
-    assert any(hub["city"] == "New York" for hub in data["hubs"])
+    assert data["hubs"] == []
+    assert data["host_email"].endswith("@resilai.org")
 
 
 def test_contact_schedule_redirect(client):

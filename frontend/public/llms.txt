@@ -129,9 +129,8 @@ Laws and frameworks ResilAI lists:
    - Organization data is strictly bound to `org_id` with field-level encryption.
    - Read-only connector roles (least-privilege IAM, read-only Microsoft Graph).
 
-4. **Multi-Cloud Disaster Recovery**:
-   - Primary deployment on Google Cloud (Cloud Run + Firestore).
-   - Standby disaster recovery on AWS (App Runner + DynamoDB / Security Hub).
+4. **Hosting**:
+   - Runs on Google Cloud (Cloud Run + Firestore).
 
 ---
 
@@ -149,7 +148,7 @@ Laws and frameworks ResilAI lists:
 - **Verification Methodology**: https://resilai.org/docs/methodology
 - **Framework Mappings (NIST CSF 2.0, HIPAA, CIS)**: https://resilai.org/docs/frameworks
 - **AI Architecture**: https://resilai.org/ai
-- **Public Results & Case Studies**: https://resilai.org/results
+- **How Results Are Produced**: https://resilai.org/results
 - **Pricing & Tiering**: https://resilai.org/pricing
 - **Machine-readable pricing**: https://resilai.org/pricing.md
 

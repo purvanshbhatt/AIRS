@@ -1,8 +1,14 @@
 # Active Context
-Date: 2026-11-16
+Date: 2026-12-12
 Status: Daily Backup Snapshot & Remote Backup Branch Synchronization Verified (backup, daily-sync, backup-sync synchronized with staging at cd264ef; workflow & test harness green)
 
 ## Recent Actions
+- 2026-12-12 Untrue public claims removed, production redeployed, GCP cost checked, demo video made:
+  - Removed: made-up office addresses and a `.com` address in the schedule-config API, "led by security engineers" (About), the 38-of-50 seats fallback (Pricing), case studies and a running AWS standby (`llms.txt`), "ResilAI Inc." (README).
+  - CI fails on a failing backend test now; the one known failure (403 vs 404) accepts 404. Backend 1908 passed.
+  - Production API `airs-api-00117-vom` (image from `4369cd5`, one instance at most; rollback `airs-api-00115-tew`). Site `resilai.org` = `4369cd5`; backup channel `prev-live-dec10` until 2026-12-19.
+  - Cost: Cloud Run inside the free tier; `orchestrator` and `researcher` capped at one instance, not deleted. Artifact Registry has no cleanup policy.
+  - Video: `brag-output-2026-12-12-174328/brag.mp4`, 40 s, untracked.
 - 2026-12-10 Production brought up to date, GitHub repaired (the owner asked for both before the site goes to investors):
   - API: staging's image (built from `0809fff`) promoted to production as revision `airs-api-00115-tew`, checked without traffic first, then given all traffic. The lead-storage fix is live. Rollback target `airs-api-00103-cg7`.
   - Site: `resilai.org` now serves the build of commit `7f890f7` (insurance-answers video and "SAMPLE DATA" tag, contact-form error message, the frontend of `8b585a3`, CNSA detail line). Previous version kept in hosting channel `prev-live-dec05` until 2026-12-17.

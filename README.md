@@ -98,7 +98,7 @@ npm run dev
 
 ## 📜 License & Compliance
 
-Copyright © 2026 ResilAI Inc. Licensed under the GNU Affero General Public License v3.0, see [LICENSE](LICENSE). The [`resilai-guard/`](resilai-guard/) folder is licensed separately under Apache-2.0, see [resilai-guard/LICENSE](resilai-guard/LICENSE).
+Copyright © 2026 the ResilAI authors. Licensed under the GNU Affero General Public License v3.0, see [LICENSE](LICENSE). The [`resilai-guard/`](resilai-guard/) folder is licensed separately under Apache-2.0, see [resilai-guard/LICENSE](resilai-guard/LICENSE).
 
 ---
 
