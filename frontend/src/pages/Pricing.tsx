@@ -29,7 +29,7 @@ import {
 } from '../api';
 
 const PRICING_URL = 'https://resilai.org/pricing';
-const FOUNDING_SEATS_FALLBACK = { total: 50, claimed: 38 };
+const FOUNDING_SEATS_FALLBACK = { total: 50, claimed: 0 };
 
 export default function Pricing() {
   const navigate = useNavigate();

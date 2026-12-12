@@ -85,7 +85,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run Pytest Suite
-        run: pytest -q --tb=short || true
+        run: pytest -q --tb=short
 
   # ─── Job 4: Frontend Tests & Build ────────────────────────────────────────
   frontend-tests:

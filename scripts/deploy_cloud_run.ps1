@@ -124,7 +124,7 @@ $deployArgs = @(
     "--memory", "512Mi",
     "--cpu", "1",
     "--min-instances", $minInstances,
-    "--max-instances", "10",
+    "--max-instances", "1",
     "--timeout", "120",
     "--cpu-throttling"
 )

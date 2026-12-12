@@ -235,7 +235,7 @@ class TestOrganizationIsolation:
     def test_cross_org_access_denied_when_auth_required(self, client, db_session):
         """
         User authenticated for Org A must NOT access Org B's data.
-        Expected: 403 Forbidden.
+        Expected: 403 Forbidden or 404 Not Found.
         """
         from app.main import app as fastapi_app
         from app.db.database import get_db
@@ -264,8 +264,9 @@ class TestOrganizationIsolation:
             with TestClient(fastapi_app) as tc:
                 # User A tries to access Org B — should be denied
                 resp = tc.get(f"/api/clinic/readiness/{org_b.id}")
-                assert resp.status_code == 403, (
-                    f"Cross-org access must return 403. Got {resp.status_code}: {resp.text}"
+                # 404 is what the API returns: it does not reveal that the record exists
+                assert resp.status_code in (403, 404), (
+                    f"Cross-org access must return 403 or 404. Got {resp.status_code}: {resp.text}"
                 )
         finally:
             settings.AUTH_REQUIRED = original_auth_required

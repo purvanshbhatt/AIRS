@@ -20,7 +20,6 @@ from app.schemas.contact import (
     ContactInquiryCreate,
     ContactInquiryResponse,
     ScheduleConfigResponse,
-    HubInfo,
 )
 
 logger = logging.getLogger(__name__)
@@ -41,14 +40,11 @@ async def get_schedule_config() -> ScheduleConfigResponse:
         calendar_url=GOOGLE_CALENDAR_URL,
         duration_minutes=15,
         title="Clinical Infrastructure Readiness Assessment",
-        host_name="ResilAI Solutions Team",
-        host_email="secure@resilai.com",
+        host_name="ResilAI",
+        host_email="purvansh@resilai.org",
         available_slots=["09:00 AM", "10:30 AM", "01:15 PM", "03:45 PM"],
         timezone="EST (UTC-5)",
-        hubs=[
-            HubInfo(city="New York", address="One World Trade Center, Suite 4500"),
-            HubInfo(city="Austin", address="Innovation District, Building C"),
-        ],
+        hubs=[],  # no offices; calls are remote
     )
 
 

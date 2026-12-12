@@ -149,7 +149,7 @@ export default function About() {
                 The Team Behind ResilAI
               </h2>
               <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400">
-                ResilAI is led by security engineers dedicated to audit integrity, deterministic evaluation, and operational resilience.
+                ResilAI is built and run by its founder, with a focus on audit integrity, deterministic evaluation, and operational resilience.
               </p>
             </div>
 
