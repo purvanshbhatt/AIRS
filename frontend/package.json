@@ -63,6 +63,7 @@
     "cross-spawn": "^7.0.5",
     "ajv": "^6.14.0",
     "js-yaml": "^3.15.2",
-    "nanoid": "^3.3.19"
+    "nanoid": "^3.3.19",
+    "websocket-driver": "^0.8.3"
   }
 }
