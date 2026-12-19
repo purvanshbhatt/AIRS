@@ -332,6 +332,11 @@ if [ "$ALLOW_UNAUTHENTICATED" = "true" ]; then
     DEPLOY_ARGS+=(--allow-unauthenticated)
 fi
 
+# CI sets GIT_SHA so the production job can check which commit staging runs
+if [ -n "${GIT_SHA:-}" ]; then
+    DEPLOY_ARGS+=(--update-labels "commit=$GIT_SHA")
+fi
+
 echo "Deploying to Cloud Run..."
 echo ""
 
