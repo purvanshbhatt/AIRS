@@ -13,7 +13,7 @@ Container Registries:
 Deployment & DR Infrastructure:
 - Container Specification: `Dockerfile` (Multi-stage python:3.11-slim, non-root resilai user)
 - GCP Cloud Run Deploy: `scripts/deploy_cloud_run.sh` / `scripts/deploy_cloud_run.ps1`
-- Last API deploys, `MEMORY=1Gi` and at most 1 instance on both services: production 2026-12-12, revision `airs-api-00117-vom`, staging's image promoted without a rebuild (built from `4369cd5`; rollback target `airs-api-00115-tew`); staging 2026-12-12, commit `4369cd5`, revision `airs-api-staging-00093-k2c`. Last production site deploy: 2026-12-12, commit `4369cd5`, hosting target `marketing`. `boto3` needs more than 512 MiB. Deploy from a clean worktree: `.gcloudignore` does not exclude `.env` or untracked local folders.
+- Last API deploys, `MEMORY=1Gi` and at most 1 instance on both services: production 2026-12-12, revision `airs-api-00117-vom`, staging's image promoted without a rebuild (built from `4369cd5`; rollback target `airs-api-00115-tew`); staging 2026-12-20 by CI, commit `a092dc2`, revision `airs-api-staging-00094-ld9`. Last production site deploy: 2026-12-12, commit `4369cd5`, hosting target `marketing`. `boto3` needs more than 512 MiB. Deploy from a clean worktree: `.gcloudignore` does not exclude `.env` or untracked local folders.
 - Image build resolves all requirements together (`pip wheel` without `--no-deps`). `requirements.txt` has no upper bounds, so each build takes the newest releases.
 - AWS App Runner Spec: `aws/apprunner.yaml`
 - AWS ECR Deployment Script: `aws/ecr_deploy.sh`
@@ -25,7 +25,7 @@ Deployment & DR Infrastructure:
 - DR Failover & Failback Simulator: `scripts/simulate_dr_failover_failback.py`
 - Multi-Cloud Failure Simulation Suite: `tests/test_dr_failure_simulation.py`
 - Multi-Cloud Operational Runbook: `aws/README_MULTICLOUD_RUNBOOK.md`
-- GitHub Actions CI/CD: `.github/workflows/deploy.yml` (automated tests, governance gate, Cloud Run deploy, manual-gated `publish-aws-ecr` job)
+- GitHub Actions CI/CD: `.github/workflows/deploy.yml` (automated tests, governance gate, Cloud Run deploy, manual-gated `publish-aws-ecr` job). Since 2026-12-20 it signs in to GCP without a key (Workload Identity Federation: pool `github`, provider `github-oidc`, SA `github-deployer`; setup in `scripts/setup_github_deploy_identity.sh`). Push to `staging`/`dev` deploys staging; push to `main` waits for the owner's approval in environment `production`, then promotes staging's image.
 - GitHub Actions Daily Backup Sync: `.github/workflows/daily-backup-sync.yml` (cron `0 4 * * *`, manual dispatch, syncs `staging` to `daily-sync` with audit step summary, strict branch protection blocking pushes to `main` and `demo-stable`)
 - Disposable AWS Test Infrastructure (`infra/aws-test/`):
   - CloudFormation template: `infra/aws-test/template.yaml` (least privilege IAM connector role, GuardDuty, CloudTrail, S3 bucket with encryption disabled for TEST-002, overpermissive IAM role for TEST-003)
