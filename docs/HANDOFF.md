@@ -2,9 +2,10 @@
 _Updated by the last agent session. Keep under 40 lines._
 
 ## Current state
-- Branch `staging`; `main` is brought up to it through a pull request at the end of each session (a direct push to `main` is not permitted). Latest release `v3.0.2` (PR #15, 2026-12-12).
-- Production API: `airs-api` revision `airs-api-00117-vom` since 2026-12-12, the image built from `4369cd5` (staging's digest, promoted with no traffic first). Rollback target `airs-api-00115-tew`. Staging: `airs-api-staging-00094-ld9` (2026-12-20, first keyless CI deploy, `commit=a092dc2`, no errors logged). Both 1 GiB, at most 1 instance.
-- Production site (`resilai.org`, target `marketing`) = commit `4369cd5`. The 10 Dec version is in hosting channel `prev-live-dec10` until 2026-12-19; restore with `firebase hosting:clone resilai-marketing:prev-live-dec10 resilai-marketing:live`.
+- Branch `staging`; `main` is brought up to it through a pull request at the end of each session (a direct push to `main` is not permitted). PR #16 merged 2026-12-22 (`b580789`).
+- Production API: `airs-api-00119-won` since 2026-12-22, promoted by CI (run 51106616935, approved by the owner) from staging's image (`commit=ec33da8`); health 200, no errors. Rollback target `airs-api-00117-vom`. Staging: `airs-api-staging-00095-qdf` (`ec33da8`). Both 1 GiB, at most 1 instance.
+- Production site (`resilai.org`, target `marketing`) = commit `4369cd5`; site source is unchanged up to `ec33da8`. The CI site deploy was skipped because the API check before it failed (see the DNS problem below). Hosting channel `prev-live-dec10` expired on 2026-12-19.
+- **DNS problem (open):** `api.resilai.org` has only AAAA records at Squarespace (`nse1.squarespacedns.com`); the four A records Cloud Run's domain mapping asks for (216.239.32.21, .34.21, .36.21, .38.21) are missing. IPv4-only clients cannot reach the API, including GitHub runners and visitors on IPv4-only networks; the live site calls `https://api.resilai.org`.
 - Tests on 12 Dec: backend 1908 passed, 0 failed, 5 skipped. CI now fails on a failing backend test (`|| true` removed from the pytest steps). Frontend: `tsc -b` clean, vitest 441 passed in 27 files with 7 logged errors (tests rendering outside a provider; not caused by this change).
 
 ## What changed last session (2026-12-19/20): keyless GitHub deploys
@@ -25,7 +26,7 @@ _Updated by the last agent session. Keep under 40 lines._
 - Marketing and fundraising drafts in untracked `docs/marketing/` and `docs/investor/`: never `git add` them, avoid `git add .`. Nothing has been sent.
 
 ## Next steps (owner decisions first)
-1. Bring `main` up to `staging` through a PR; approve the `production` job when it waits. That is the first CI production promotion.
+1. Owner: add the four A records for host `api` in Squarespace DNS. Then re-run the failed `deploy-production` job of run 51106616935 (it re-promotes the same image and deploys the site).
 2. Delete `orchestrator` and `researcher`? Restrict the Firebase browser API key to Firebase APIs? Add a GCP budget alert (Billing console; the Budget API is off)?
 3. `demo.resilai.org` shows a blank page ("LOCKED AT NIST CSF 2.0 MILESTONE"): redeploy the `demo` target or stop linking it.
 4. GitHub description, website link and topics are empty. A way to see new leads. Microsoft 365 against a real tenant.
