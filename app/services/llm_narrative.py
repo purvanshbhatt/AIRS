@@ -38,6 +38,16 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 
+def _has_prompt_takeover(kind: str, *untrusted: Any) -> bool:
+    """True when text bound for the prompt tries to give the model instructions (logged, then not sent)."""
+    from app.services.logic_firewall import screen_prompt_input
+
+    hits = screen_prompt_input(*untrusted)
+    if hits:
+        logger.warning("Logic Firewall: instruction text in %s input (%s); using the deterministic narrative", kind, "; ".join(hits))
+    return bool(hits)
+
+
 class NarrativeType(str, Enum):
     """Types of narratives the LLM can generate."""
     EXECUTIVE_SUMMARY = "executive_summary"
@@ -184,7 +194,7 @@ class LLMNarrativeGenerator:
         The LLM receives READ-ONLY score data and generates a narrative.
         Scores are NEVER modified - they are passed as immutable context.
         """
-        if not self.is_available():
+        if not self.is_available() or _has_prompt_takeover("executive summary", organization_name):
             return self._fallback_executive_summary(scores, findings, organization_name)
         
         # Build prompt with immutable score context
@@ -231,7 +241,9 @@ Write 2-3 paragraphs suitable for board presentation that:
         
         Prioritizes findings by severity and provides actionable timelines.
         """
-        if not self.is_available():
+        if not self.is_available() or _has_prompt_takeover(
+            "roadmap", organization_name, [f.to_prompt_context() for f in findings]
+        ):
             return self._fallback_roadmap(scores, findings)
         
         # Categorize findings by severity for the prompt
@@ -295,7 +307,7 @@ For each phase, list 3-5 specific, actionable items with expected outcomes."""
         Preserves severity and core recommendation but makes it
         accessible to non-technical stakeholders.
         """
-        if not self.is_available():
+        if not self.is_available() or _has_prompt_takeover("finding rewrite", finding.to_prompt_context()):
             return self._fallback_finding_rewrite(finding)
         
         prompt = f"""You are a security consultant translating technical findings for business executives.

@@ -69,6 +69,7 @@ export function AppSidebar({ mobile = false, onClose }: AppSidebarProps = {}) {
     items: [
       { label: 'Needs Attention', icon: AlertTriangle, path: '/needs-attention' },
       { label: 'Governance', icon: Scale, path: '/governance' },
+      { label: 'AI Scam Readiness', icon: ShieldAlert, path: '/ai-scam-readiness' },
     ],
   };
 
