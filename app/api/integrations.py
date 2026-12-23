@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status, BackgroundTasks
 from sqlalchemy.orm import Session
 
-from app.core.auth import User, require_auth
+from app.core.auth import User, require_auth, require_org_access
 from app.core.demo_guard import require_writable
 from app.core.entitlements import require_entitlement
 from app.db.database import get_db
@@ -456,6 +456,7 @@ async def get_wazuh_agent_status(
     from app.services.audit import record_connector_audit
     import json
 
+    require_org_access(db, user, org_id)
     cfg = db.query(WazuhConfig).filter(WazuhConfig.org_id == org_id).first()
     if not cfg:
         raise HTTPException(
@@ -518,6 +519,7 @@ async def get_wazuh_vulnerabilities(
     from app.services.audit import record_connector_audit
     import json
 
+    require_org_access(db, user, org_id)
     cfg = db.query(WazuhConfig).filter(WazuhConfig.org_id == org_id).first()
     if not cfg:
         raise HTTPException(
