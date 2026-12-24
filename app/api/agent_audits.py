@@ -552,6 +552,12 @@ def get_agent_audit_explanation(
                 except Exception:
                     pass
 
+            from app.services.logic_firewall import screen_prompt_input
+
+            takeover = screen_prompt_input(audit.agent_name, audit.environment, findings_summary)
+            if takeover:
+                logger.warning("Logic Firewall: instruction text in agent audit data (%s); skipping Gemini", "; ".join(takeover))
+                client = None
             if client:
                 prompt = (
                     f"You are the ResilAI Executive Governance Synthesizer. "

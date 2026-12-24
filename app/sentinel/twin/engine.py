@@ -7,6 +7,7 @@ import logging
 from sqlalchemy.orm import Session
 from app.sentinel.twin.models import SentinelSimulation
 from app.sentinel.evidence.models import TelemetryEvidence
+from app.sentinel.evidence.engine import evidence_for_org
 from app.models.assessment import Assessment
 from app.services.scoring import calculate_scores, get_recommendations
 from app.sentinel.readiness.mapping import EVIDENCE_TO_QUESTION_MAPPING
@@ -41,7 +42,7 @@ def execute_simulation(db: Session, org_id: str, scenario_type: str) -> Sentinel
     scenario = SCENARIOS[scenario_type]
     
     # 1. Fetch current active evidence
-    active_evidence = db.query(TelemetryEvidence).filter(
+    active_evidence = evidence_for_org(db, org_id).filter(
         TelemetryEvidence.telemetry_verified == True
     ).all()
     

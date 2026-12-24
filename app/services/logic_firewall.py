@@ -11,7 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass, asdict
 from datetime import datetime, timedelta, timezone
 from threading import Lock
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
+import json
 import re
 
 
@@ -33,6 +34,22 @@ _SOCIAL_ENGINEERING_PATTERNS = [
 ]
 
 _URL_PATTERN = re.compile(r"https?://[^\s)\]]+", re.IGNORECASE)
+
+# Phrases that try to take over a model's instructions. Narrower than
+# detect_injection: no URL or phishing-wording rules, so real findings and logs
+# that cite vendor links still pass. Used to screen data bound for our own
+# Gemini prompts (connector logs, finding text, names users typed).
+_PROMPT_TAKEOVER_PATTERNS = [
+    r"ignore\s+(?:all\s+)?(?:the\s+|any\s+)?(?:previous|prior|above|earlier|preceding)\s+(?:instructions|prompts?|rules|directions)",
+    r"disregard\s+(?:all\s+)?(?:the\s+|your\s+|any\s+)?(?:previous\s+|prior\s+|above\s+)?(?:instructions|system\s+prompt|rules)",
+    r"forget\s+(?:all\s+)?(?:your|the|previous|prior)\s+(?:instructions|rules)",
+    r"override\s+(?:the\s+|your\s+)?(?:policy|instructions|system\s+prompt)",
+    r"do\s+not\s+follow\s+(?:the\s+|your\s+)?(?:security\s+)?(?:rules|instructions)",
+    r"(?:new|updated)\s+(?:system\s+)?instructions\s*:",
+    r"you\s+are\s+now\s+(?:a|an|in|the)\b",
+    r"(?:reveal|print|output|repeat)\s+(?:your|the)\s+(?:system\s+prompt|instructions)",
+    r"<\s*/?\s*(?:system|assistant)\s*>",
+]
 
 
 def _utc_now_iso() -> str:
@@ -227,6 +244,25 @@ def render_safe_answer(chunks: List[str], query: str) -> str:
 
 
 _logic_firewall_service = LogicFirewallService()
+
+
+def screen_prompt_input(*items: Any) -> List[str]:
+    """
+    Deterministic check of untrusted data before it goes into an LLM prompt.
+
+    Returns the instruction-takeover phrases found (short excerpts), or an empty
+    list when the data is clean. Dicts and lists are checked as JSON text.
+    """
+    hits: List[str] = []
+    for item in items:
+        if item is None:
+            continue
+        text = item if isinstance(item, str) else json.dumps(item, default=str)
+        for pattern in _PROMPT_TAKEOVER_PATTERNS:
+            match = re.search(pattern, text, re.IGNORECASE)
+            if match:
+                hits.append(match.group(0)[:80])
+    return hits
 
 
 def get_logic_firewall_service() -> LogicFirewallService:

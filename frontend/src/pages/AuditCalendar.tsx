@@ -32,6 +32,7 @@ import {
   ApiRequestError,
 } from '../api';
 import { useIsReadOnly, useDemoMode } from '../contexts';
+import { auditDay, buildAuditIcs, daysUntilAudit } from '../lib/auditCalendar';
 import type {
   Organization,
   AuditCalendarEntry,
@@ -96,7 +97,8 @@ export default function AuditCalendar() {
     setError(null);
     try {
       const data = await getAuditCalendar(selectedOrgId);
-      setEntries(data.entries);
+      // Count days in the viewer's own calendar, not the server's UTC one.
+      setEntries(data.entries.map((e) => ({ ...e, days_until_audit: daysUntilAudit(e.audit_date) })));
       setUpcomingCount(data.upcoming_count);
     } catch (err) {
       setError(
@@ -139,8 +141,10 @@ export default function AuditCalendar() {
     try {
       const forecast = await getAuditForecast(selectedOrgId, entryId);
       setForecasts((prev) => ({ ...prev, [entryId]: forecast }));
-    } catch {
-      // Silently fail
+    } catch (err) {
+      setError(
+        err instanceof ApiRequestError ? err.toDisplayMessage() : 'Failed to load the risk forecast'
+      );
     } finally {
       setLoadingForecast(null);
     }
@@ -148,37 +152,13 @@ export default function AuditCalendar() {
 
   // ── ICS file generation (Staging-only Google Calendar sync) ─────────────
   const generateICSFile = (entry: AuditCalendarEntry) => {
-    const auditDate = new Date(entry.audit_date);
-    const dtStart = auditDate.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-    const endDate = new Date(auditDate.getTime() + 60 * 60 * 1000); // 1 hour event
-    const dtEnd = endDate.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-
-    const icsContent = [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'PRODID:-//ResilAI//AIRS Audit Calendar//EN',
-      'CALSCALE:GREGORIAN',
-      'METHOD:PUBLISH',
-      'BEGIN:VEVENT',
-      `DTSTART:${dtStart}`,
-      `DTEND:${dtEnd}`,
-      `SUMMARY:${entry.framework} Audit (${entry.audit_type})`,
-      `DESCRIPTION:Scheduled ${entry.audit_type} audit for ${entry.framework}. Managed by ResilAI AIRS.`,
-      'STATUS:CONFIRMED',
-      'BEGIN:VALARM',
-      'TRIGGER:-P' + (entry.reminder_days_before || 90) + 'D',
-      'ACTION:DISPLAY',
-      `DESCRIPTION:${entry.framework} audit in ${entry.reminder_days_before || 90} days`,
-      'END:VALARM',
-      'END:VEVENT',
-      'END:VCALENDAR',
-    ].join('\r\n');
+    const icsContent = buildAuditIcs(entry);
 
     const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${entry.framework.replace(/\s+/g, '_')}_audit_${entry.audit_date}.ics`;
+    link.download = `${entry.framework.replace(/[^\w.-]+/g, '_')}_audit_${entry.audit_date.slice(0, 10)}.ics`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -187,10 +167,10 @@ export default function AuditCalendar() {
 
   const getRiskColor = (level: string) => {
     switch (level) {
-      case 'critical': return 'text-red-900 dark:text-red-305 bg-red-50/30 dark:bg-red-950/10 border-red-200 dark:border-red-900/50';
-      case 'high': return 'text-orange-900 dark:text-orange-305 bg-orange-50/30 dark:bg-orange-950/10 border-orange-200 dark:border-orange-900/50';
-      case 'medium': return 'text-yellow-900 dark:text-yellow-305 bg-yellow-50/30 dark:bg-yellow-950/10 border-yellow-250 dark:border-yellow-900/50';
-      default: return 'text-green-900 dark:text-green-305 bg-green-50/30 dark:bg-green-950/10 border-green-200 dark:border-green-900/50';
+      case 'critical': return 'text-red-900 dark:text-red-300 bg-red-50/30 dark:bg-red-950/10 border-red-200 dark:border-red-900/50';
+      case 'high': return 'text-orange-900 dark:text-orange-300 bg-orange-50/30 dark:bg-orange-950/10 border-orange-200 dark:border-orange-900/50';
+      case 'medium': return 'text-yellow-900 dark:text-yellow-300 bg-yellow-50/30 dark:bg-yellow-950/10 border-yellow-200 dark:border-yellow-900/50';
+      default: return 'text-green-900 dark:text-green-300 bg-green-50/30 dark:bg-green-950/10 border-green-200 dark:border-green-900/50';
     }
   };
 
@@ -223,8 +203,8 @@ export default function AuditCalendar() {
     if (daysUntil <= 60) return { 
       bg: 'bg-yellow-50/30 dark:bg-yellow-950/10', 
       text: 'text-yellow-700 dark:text-yellow-400', 
-      textM3: 'text-yellow-905 dark:text-yellow-300',
-      border: 'border-yellow-250 dark:border-yellow-900/50',
+      textM3: 'text-yellow-900 dark:text-yellow-300',
+      border: 'border-yellow-200 dark:border-yellow-900/50',
       label: 'Upcoming',
       icon: Timer
     };
@@ -256,7 +236,7 @@ export default function AuditCalendar() {
 
   const getNextCriticalDeadline = () => {
     const upcoming = entries
-      .filter(e => e.days_until_audit > 0)
+      .filter(e => e.days_until_audit >= 0)
       .sort((a, b) => a.days_until_audit - b.days_until_audit);
     
     if (upcoming.length === 0) return null;
@@ -318,7 +298,7 @@ export default function AuditCalendar() {
             ))}
           </select>
           {!isReadOnly && (
-            <Button onClick={() => setShowAddForm(true)} className="gap-1.5 rounded-xl font-extrabold transition-all duration-205 hover:scale-[1.01]">
+            <Button onClick={() => setShowAddForm(true)} className="gap-1.5 rounded-xl font-extrabold transition-all duration-200 hover:scale-[1.01]">
               <Plus className="w-4 h-4" /> Schedule Audit
             </Button>
           )}
@@ -338,8 +318,8 @@ export default function AuditCalendar() {
         {/* Audit Health Score */}
         <Card padding="md" className={`rounded-3xl border shadow-sm transition-all duration-300 hover:scale-[1.005] hover:shadow-md bg-white/60 dark:bg-slate-950/20 ${
           healthScore >= 80 ? 'border-green-200 dark:border-green-900/40' :
-          healthScore >= 50 ? 'border-yellow-250 dark:border-yellow-900/40' :
-          'border-red-205 dark:border-red-900/40'
+          healthScore >= 50 ? 'border-yellow-200 dark:border-yellow-900/40' :
+          'border-red-200 dark:border-red-900/40'
         }`}>
           <div className="flex items-center gap-3">
             <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
@@ -349,7 +329,7 @@ export default function AuditCalendar() {
             }`}>
               <TrendingUp className={`w-6 h-6 ${
                 healthScore >= 80 ? 'text-green-600 dark:text-green-400' :
-                healthScore >= 50 ? 'text-yellow-605 dark:text-yellow-400' :
+                healthScore >= 50 ? 'text-yellow-600 dark:text-yellow-400' :
                 'text-red-600 dark:text-red-400'
               }`} />
             </div>
@@ -358,8 +338,8 @@ export default function AuditCalendar() {
                 Audit Readiness
               </p>
               <p className={`text-2xl font-extrabold mt-1 ${
-                healthScore >= 80 ? 'text-green-605 dark:text-green-400' :
-                healthScore >= 50 ? 'text-yellow-605 dark:text-yellow-400' :
+                healthScore >= 80 ? 'text-green-600 dark:text-green-400' :
+                healthScore >= 50 ? 'text-yellow-600 dark:text-yellow-400' :
                 'text-red-600 dark:text-red-400'
               }`}>
                 {healthScore}%
@@ -403,7 +383,7 @@ export default function AuditCalendar() {
               {nextDeadline ? (
                 <>
                   <p className={`text-2xl font-extrabold mt-0.5 ${getUrgencyBand(nextDeadline.days_until_audit).textM3}`}>
-                    {nextDeadline.days_until_audit} days
+                    {nextDeadline.days_until_audit === 0 ? 'Today' : `${nextDeadline.days_until_audit} day${nextDeadline.days_until_audit === 1 ? '' : 's'}`}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5 font-bold">
                     {nextDeadline.framework}
@@ -517,14 +497,16 @@ export default function AuditCalendar() {
                 </label>
                 <input
                   type="number"
-                  min={0}
+                  min={1}
+                  max={365}
                   className="w-full rounded-xl border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 font-semibold"
                   value={newEntry.reminder_days_before ?? ''}
                   onChange={(e) => {
                     const raw = e.target.value;
                     setNewEntry({
                       ...newEntry,
-                      reminder_days_before: raw === '' ? undefined : Math.max(0, parseInt(raw, 10) || 0),
+                      // The API accepts 1-365 days.
+                      reminder_days_before: raw === '' ? undefined : Math.min(365, Math.max(1, parseInt(raw, 10) || 1)),
                     });
                   }}
                   placeholder="90"
@@ -532,7 +514,7 @@ export default function AuditCalendar() {
               </div>
             </div>
             <div className="pt-2">
-              <Button onClick={handleAdd} disabled={!newEntry.framework || !newEntry.audit_date} className="rounded-xl font-extrabold transition-all duration-205 hover:scale-[1.01]">
+              <Button onClick={handleAdd} disabled={!newEntry.framework || !newEntry.audit_date} className="rounded-xl font-extrabold transition-all duration-200 hover:scale-[1.01]">
                 Schedule Audit
               </Button>
             </div>
@@ -573,7 +555,7 @@ export default function AuditCalendar() {
                           <UrgencyIcon className="w-3.5 h-3.5" />
                           {urgency.label}
                         </div>
-                        <span className="text-lg font-extrabold text-slate-900 dark:text-slate-155">
+                        <span className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
                           {entry.framework}
                         </span>
                         <Badge variant={entry.audit_type === 'external' ? 'default' : "drift"} className="font-extrabold text-xs rounded-lg px-2.5 py-0.5">
@@ -585,13 +567,13 @@ export default function AuditCalendar() {
                       <div className="flex items-center gap-4 mb-2.5">
                         <div className={`text-2xl font-extrabold ${displayColorClass}`}>
                           {entry.days_until_audit > 0 
-                            ? `${entry.days_until_audit} days` 
+                            ? `${entry.days_until_audit} day${entry.days_until_audit === 1 ? '' : 's'}` 
                             : entry.days_until_audit === 0 
                               ? 'Today!' 
                               : `${Math.abs(entry.days_until_audit)} days overdue`}
                         </div>
                         <span className="text-sm font-bold text-slate-500 dark:text-slate-400">
-                          {new Date(entry.audit_date).toLocaleDateString('en-US', {
+                          {auditDay(entry.audit_date).toLocaleDateString('en-US', {
                             weekday: 'short',
                             month: 'short', 
                             day: 'numeric',
@@ -620,7 +602,7 @@ export default function AuditCalendar() {
                         <button
                           onClick={() => loadForecast(entry.id)}
                           disabled={loadingForecast === entry.id}
-                          className="mt-3 text-xs font-bold text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-305 hover:underline flex items-center gap-1 transition-all"
+                          className="mt-3 text-xs font-bold text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 hover:underline flex items-center gap-1 transition-all"
                         >
                           {loadingForecast === entry.id ? 'Loading forecast...' : 'View Risk Forecast'}
                         </button>

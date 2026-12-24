@@ -80,6 +80,11 @@ export function setTokenProvider(provider: () => Promise<string | null>) {
   tokenProvider = provider;
 }
 
+/** Current Firebase ID token, or null (used for the telemetry WebSocket's auth message). */
+export async function getAuthToken(): Promise<string | null> {
+  return tokenProvider ? tokenProvider() : null;
+}
+
 /**
  * Get authorization headers if token is available.
  */
@@ -3138,3 +3143,35 @@ export async function sendRawApiRequest(
     options.signal?.removeEventListener('abort', onOuterAbort);
   }
 }
+
+// AI attack readiness check (deterministic checklist, separate from the 0-100 score)
+export type AiAttackAnswer = 'yes' | 'no' | 'unsure' | 'na';
+export type AiAttackStatus = 'in_place' | 'gap' | 'not_answered' | 'not_applicable';
+export interface AiAttackControl {
+  id: string;
+  title: string;
+  question: string;
+  why: string;
+  fix: string[];
+  severity: 'critical' | 'high' | 'medium';
+  allows_na: boolean;
+  source: { label: string; url: string };
+  frameworks: { nist_csf: string[]; hipaa: string[] };
+  answer: AiAttackAnswer | null;
+  status: AiAttackStatus;
+}
+export interface AiAttackReadiness {
+  catalog_version: string;
+  handles_patient_data: boolean;
+  demo: boolean;
+  controls: AiAttackControl[];
+  summary: { applicable: number; in_place: number; gaps: number; critical_gaps: number; not_answered: number };
+  top_gaps: string[];
+}
+export const getAiAttackReadiness = (orgId: string) =>
+  request<AiAttackReadiness>(`/api/ai-attack-readiness/${encodeURIComponent(orgId)}`);
+export const saveAiAttackAnswers = (orgId: string, answers: Record<string, AiAttackAnswer>) =>
+  request<AiAttackReadiness>(`/api/ai-attack-readiness/${encodeURIComponent(orgId)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ answers }),
+  });

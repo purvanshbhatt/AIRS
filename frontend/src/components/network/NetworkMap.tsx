@@ -1,8 +1,8 @@
-import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Box, Download, Expand, Eye, EyeOff, Globe, Loader2, Maximize2, Minimize2, Network, PlugZap, Radio, RefreshCw,
-  Search, ShieldAlert, Square, Waypoints,
+  Box, Download, Expand, Eye, EyeOff, Globe, List, Loader2, Maximize2, Minimize2, Network, PlugZap, Radio, RefreshCw,
+  Search, ShieldAlert, Waypoints,
 } from 'lucide-react';
 import { Button } from '../ui';
 import { useActiveOrgId } from '../../hooks/useActiveOrgId';
@@ -16,8 +16,8 @@ import {
   type NetworkTopologyResponse,
   type NetworkZone,
 } from '../../api';
-import { Graph2D, type GraphHandle } from './map/Graph2D';
-import { Graph3DLite } from './map/Graph3DLite';
+import { NetworkScene3D, type SceneHandle } from './map/NetworkScene3D';
+import { NetworkList } from './map/NetworkList';
 import { readPreferences, usePreferences } from '../../lib/preferences';
 import { NodeDetailPanel } from './map/NodeDetailPanel';
 import {
@@ -34,31 +34,22 @@ import {
   type ThemeColors,
 } from './map/palette';
 
-// three.js only ships to the browser once someone flips to 3D.
-const Graph3D = lazy(() => import('./map/Graph3D'));
-
-type ViewMode = '2d' | '3d';
-/** `webgl` is the full three.js scene; `lite` draws the same 3D building on a plain canvas. */
-type Renderer3D = 'webgl' | 'lite';
+type ViewMode = '3d' | 'list';
 
 /** How often the map asks the connected systems' latest telemetry for changes. */
 const LIVE_REFRESH_MS = 45_000;
 
-// 3D is the main view on anything wider than a phone. It no longer depends on
-// WebGL: browsers without it get the canvas-drawn 3D view.
-function prefers3D(): boolean {
-  if (typeof window === 'undefined') return false;
-  // Settings > Preferences can pin the view; "auto" follows the screen size.
+// The 3D map opens on anything wider than a phone; phones get the list.
+// Settings > Preferences can pin either ("2d" is the stored name of the list).
+function initialView(): ViewMode {
+  if (typeof window === 'undefined') return 'list';
   const choice = readPreferences().mapView;
-  if (choice !== 'auto') return choice === '3d';
-  return window.innerWidth >= 768;
+  if (choice !== 'auto') return choice === '3d' ? '3d' : 'list';
+  return window.innerWidth >= 768 ? '3d' : 'list';
 }
 
-/**
- * If three.js cannot start (WebGL context refused or lost at start-up), fall
- * back to the canvas-drawn 3D view instead of taking the page down.
- */
-class WebglBoundary extends React.Component<{ onFail: () => void; children: React.ReactNode }, { failed: boolean }> {
+/** Anything the 3D scene throws while rendering lands here, and the list takes over. */
+class SceneBoundary extends React.Component<{ onFail: () => void; children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -71,16 +62,6 @@ class WebglBoundary extends React.Component<{ onFail: () => void; children: Reac
 
   render() {
     return this.state.failed ? null : this.props.children;
-  }
-}
-
-function webglAvailable(): boolean {
-  if (typeof document === 'undefined') return false;
-  try {
-    const canvas = document.createElement('canvas');
-    return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl'));
-  } catch {
-    return false;
   }
 }
 
@@ -134,13 +115,13 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
   const [error, setError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
-  // The 3D building is the main view wherever the device can draw it.
-  const [view, setView] = useState<ViewMode>(() => (prefers3D() ? '3d' : '2d'));
+  const [view, setView] = useState<ViewMode>(initialView);
+  // Set when this browser could not draw the 3D scene; the list stands in.
+  const [sceneFailed, setSceneFailed] = useState(false);
   const [showMonitoring, setShowMonitoring] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
-  const [renderer3d, setRenderer3d] = useState<Renderer3D>(() => (webglAvailable() ? 'webgl' : 'lite'));
   const [zoneFilter, setZoneFilter] = useState<Set<NetworkZone>>(new Set());
   const [statusFilter, setStatusFilter] = useState<Set<NetworkNodeStatus>>(new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -148,7 +129,7 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
   const [pointer, setPointer] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [exporting, setExporting] = useState(false);
 
-  const graphRef = useRef<GraphHandle | null>(null);
+  const graphRef = useRef<SceneHandle | null>(null);
   const { ref: canvasHostRef, size } = useElementSize<HTMLDivElement>(560);
 
   useEffect(() => {
@@ -274,11 +255,16 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
     });
 
   const switchView = (mode: ViewMode) => {
-    // Re-check on every switch: graphics acceleration can be turned on or off
-    // without the page reloading.
-    if (mode === '3d') setRenderer3d(webglAvailable() ? 'webgl' : 'lite');
+    // Picking 3D again is a fresh attempt, even after a failure.
+    if (mode === '3d') setSceneFailed(false);
     setView(mode);
   };
+
+  const handleSceneFailed = useCallback(() => {
+    setSceneFailed(true);
+    setView('list');
+    setHovered(null);
+  }, []);
 
   const handleSelect = useCallback((node: NetworkTopologyNode | null) => {
     setSelectedId(node ? node.id : null);
@@ -370,17 +356,6 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
   }
 
   const summary = data.summary;
-  const graphProps = {
-    nodes: visibleNodes,
-    edges: visibleEdges,
-    width: size.width,
-    height: size.height,
-    theme,
-    selectedId,
-    onSelect: handleSelect,
-    onHover: setHovered,
-    showMonitoring: monitoringVisible,
-  };
   const live = data.live;
   const extraStats = (summary.networks || 0) > 0 || (summary.vpns || 0) > 0;
 
@@ -521,16 +496,6 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
           <div className="inline-flex rounded-lg border border-outline-variant p-0.5" role="group" aria-label="View mode">
             <button
               type="button"
-              onClick={() => switchView('2d')}
-              aria-pressed={view === '2d'}
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-bold ${
-                view === '2d' ? 'bg-surface-container-high text-on-surface' : 'text-on-surface-variant'
-              }`}
-            >
-              <Square className="h-3.5 w-3.5" /> 2D
-            </button>
-            <button
-              type="button"
               onClick={() => switchView('3d')}
               aria-pressed={view === '3d'}
               className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-bold ${
@@ -539,10 +504,22 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
             >
               <Box className="h-3.5 w-3.5" /> 3D
             </button>
+            <button
+              type="button"
+              onClick={() => switchView('list')}
+              aria-pressed={view === 'list'}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-bold ${
+                view === 'list' ? 'bg-surface-container-high text-on-surface' : 'text-on-surface-variant'
+              }`}
+            >
+              <List className="h-3.5 w-3.5" /> List
+            </button>
           </div>
-          <Button variant="outline" size="sm" onClick={() => graphRef.current?.fit()} aria-label="Fit to screen">
-            <Maximize2 className="mr-1 h-3.5 w-3.5" /> Fit
-          </Button>
+          {view === '3d' && (
+            <Button variant="outline" size="sm" onClick={() => graphRef.current?.fit()} aria-label="Fit to screen">
+              <Maximize2 className="mr-1 h-3.5 w-3.5" /> Fit
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -567,14 +544,13 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
         </div>
       </div>
 
-      {view === '3d' && renderer3d === 'lite' && (
+      {sceneFailed && (
         <p
-          data-testid="network-map-3d-lite-note"
+          data-testid="network-map-3d-fallback-note"
           className="rounded-xl border border-outline-variant bg-surface-container-low px-3 py-2 text-xs text-on-surface-variant"
         >
-          <span className="font-bold text-on-surface">Lightweight 3D view.</span> Graphics acceleration is switched off
-          in this browser, so the map is drawn without it. Everything still turns, zooms and opens on click. For the
-          full 3D scene in Chrome: Settings, System, turn on "Use graphics acceleration when available", then relaunch.
+          <span className="font-bold text-on-surface">The 3D view could not start in this browser,</span> so the map is
+          shown as a list. Every system and its details are still here.
         </p>
       )}
 
@@ -598,28 +574,27 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
           }}
           onMouseLeave={() => setHovered(null)}
         >
-          {view === '3d' && renderer3d === 'lite' ? (
-            <Graph3DLite ref={graphRef} {...graphProps} />
-          ) : view === '3d' ? (
-            <WebglBoundary onFail={() => setRenderer3d('lite')}>
-              <Suspense
-                fallback={
-                  <div
-                    data-testid="network-map-3d-loading"
-                    className="flex h-full items-center justify-center text-sm text-on-surface-variant"
-                  >
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading the 3D view…
-                  </div>
-                }
-              >
-                <Graph3D ref={graphRef} {...graphProps} />
-              </Suspense>
-            </WebglBoundary>
+          {view === '3d' ? (
+            <SceneBoundary onFail={handleSceneFailed}>
+              <NetworkScene3D
+                ref={graphRef}
+                nodes={visibleNodes}
+                edges={visibleEdges}
+                width={size.width}
+                height={size.height}
+                theme={theme}
+                selectedId={selectedId}
+                onSelect={handleSelect}
+                onHover={setHovered}
+                showMonitoring={monitoringVisible}
+                onUnsupported={handleSceneFailed}
+              />
+            </SceneBoundary>
           ) : (
-            <Graph2D ref={graphRef} {...graphProps} />
+            <NetworkList nodes={visibleNodes} selectedId={selectedId} onSelect={handleSelect} />
           )}
 
-          {hovered && !selected && (
+          {view === '3d' && hovered && !selected && (
             <div
               role="tooltip"
               className="pointer-events-none absolute z-10 max-w-[240px] rounded-lg border border-outline-variant bg-surface-container-low px-2.5 py-1.5 text-xs shadow-lg"
@@ -635,6 +610,7 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
           )}
 
           {/* Legend */}
+          {view === '3d' && (
           <div
             data-testid="network-map-legend"
             className="absolute bottom-3 left-3 hidden max-w-[260px] rounded-xl border border-outline-variant bg-surface-container-low/90 p-2.5 text-[11px] backdrop-blur sm:block"
@@ -668,11 +644,11 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
               )}
             </div>
           </div>
+          )}
 
           {view === '3d' && (
             <p className="pointer-events-none absolute bottom-3 right-3 hidden rounded-md bg-surface-container-low/80 px-2 py-1 text-[10px] text-on-surface-variant md:block">
-              Drag to turn · scroll to zoom · {renderer3d === 'lite' ? 'shift-drag' : 'right-drag'} to move · click
-              anything to open it
+              Drag to turn · click the map, then scroll to zoom · click anything to open it
             </p>
           )}
           {fullscreen && (
