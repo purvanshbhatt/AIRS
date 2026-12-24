@@ -2,17 +2,17 @@
 _Updated by the last agent session. Keep under 40 lines._
 
 ## Current state
-- Branch `staging`; `main` is brought up to it through a pull request at the end of each session (a direct push to `main` is not permitted). PR #16 merged 2026-12-22 (`b580789`).
-- Production API: `airs-api-00119-won` since 2026-12-22, promoted by CI (run 51106616935, approved by the owner) from staging's image (`commit=ec33da8`); health 200, no errors. Rollback target `airs-api-00117-vom`. Staging: `airs-api-staging-00095-qdf` (`ec33da8`). Both 1 GiB, at most 1 instance.
+- Branch `staging`; `main` is brought up to it through a pull request at the end of each session (a direct push to `main` is not permitted). PR #16 merged 2026-12-22 (`b580789`). PR #17 merged into `staging` 2026-12-24 (`378f2ac`); not on `main` yet.
+- Production API: `airs-api-00119-won` since 2026-12-22, promoted by CI (run 51106616935, approved by the owner) from staging's image (`commit=ec33da8`); health 200, no errors. Rollback target `airs-api-00117-vom`. Staging: `airs-api-staging-00097-5n9` (`378f2ac`, 2026-12-24; health 200, no ERROR logs). Both 1 GiB, at most 1 instance.
 - Production site (`resilai.org`, target `marketing`) = commit `4369cd5`; site source is unchanged up to `ec33da8`. The CI site deploy was skipped because the API check before it failed (see the DNS problem below). Hosting channel `prev-live-dec10` expired on 2026-12-19.
 - **DNS problem (open):** `api.resilai.org` has only AAAA records at Squarespace (`nse1.squarespacedns.com`); the four A records Cloud Run's domain mapping asks for (216.239.32.21, .34.21, .36.21, .38.21) are missing. IPv4-only clients cannot reach the API, including GitHub runners and visitors on IPv4-only networks; the live site calls `https://api.resilai.org`.
-- Tests on 23 Dec (branch below): backend 1927 passed, 5 skipped; frontend `tsc -b` clean, vitest 575 passed in 36 files, `npm run build` ok.
+- Tests on 24 Dec at PR #17's head: backend 1941 passed, 5 skipped (local Python 3.14; CI uses 3.11); frontend `tsc -b` clean, vitest 575 passed, `build:staging` and `build:production` ok. CI runs these suites only on PRs into `main` and `release/*`, not into `staging`.
 
-## Branch `fix/stitch-calendar-netmap-ai-threats` (2026-12-23, pushed, not merged, no PR)
+## PR #17, `fix/stitch-calendar-netmap-ai-threats` (merged into `staging` 2026-12-24, deployed to staging only)
 - Stitch loop findings fixed: cross-tenant reads in Sentinel `/status` `/evidence` `/reports` and Wazuh legacy routes; `/ws/telemetry` needs a first-message token and the caller's own org (closes 1008). Full findings: side-session notes `stitch-loops-2026-12-23.md`.
 - Audit calendar: days counted as calendar days (was floored timedeltas, so "Today" for tomorrow), dates parsed as local days, forecast errors shown.
 - Network map rebuilt: one canvas-2D 3D view (drag to turn, focused-wheel zoom, keys, click/hover details), list view fallback with no canvas, on error, on phones and over 1,500 nodes. `Graph2D/3D/3DLite` deleted; `three`, `3d-force-graph`, `react-force-graph-2d` still in package.json (npm remote fetch blocked here).
-- New "AI Scam Readiness" page (`/ai-scam-readiness`, API `/api/ai-attack-readiness/{org_id}`): 9 fixed controls (call-back rule, code word, phishing-resistant MFA, assistant oversharing, agent approvals, AI add-ons, AI CLI flags, PHI BAA, training), each citing a real incident. Outside the 0-100 score. New table `ai_attack_answers`, migration `f4b2c8d1e7a3` (after `d7e4b1f2a9c3`).
+- New "AI Scam Readiness" page (`/ai-scam-readiness`, API `/api/ai-attack-readiness/{org_id}`): 9 fixed controls (call-back rule, code word, phishing-resistant MFA, assistant oversharing, agent approvals, AI add-ons, AI CLI flags, PHI BAA, training), each citing a real incident. Outside the 0-100 score. New table `ai_attack_answers`, migration `f4b2c8d1e7a3` (after `d7e4b1f2a9c3`). Staging has no `DATABASE_URL` (SQLite, tables from `create_all` at startup; the Alembic step is skipped). On staging the route answers 401 without a token and the page is in the bundle.
 - Logic Firewall `screen_prompt_input` now guards Gemini input in `llm_narrative`, `forensic_trail`, `agent_audits`, `smart_annotations`: instruction-takeover text means the deterministic fallback.
 
 ## Keyless GitHub deploys (2026-12-19/20)
@@ -27,11 +27,11 @@ _Updated by the last agent session. Keep under 40 lines._
 - Marketing and fundraising drafts in untracked `docs/marketing/` and `docs/investor/`: never `git add` them, avoid `git add .`. Nothing has been sent.
 
 ## Next steps (owner decisions first)
-1. Owner: add the four A records for host `api` in Squarespace DNS. Then re-run the failed `deploy-production` job of run 51106616935 (it re-promotes the same image and deploys the site).
+1. Owner: add the four A records for host `api` in Squarespace DNS (still missing on 2026-12-24 after two tries). Then open a `staging` to `main` PR and approve its production deploy. Do not re-run run 51106616935: staging now runs `378f2ac`, whose backend differs from that run's `main`, so its promotion check fails. Production keeps the cross-tenant Sentinel/Wazuh/telemetry leaks until PR #17 reaches it.
 2. Delete `orchestrator` and `researcher`? Restrict the Firebase browser API key to Firebase APIs? Add a GCP budget alert (Billing console; the Budget API is off)?
 3. `demo.resilai.org` shows a blank page ("LOCKED AT NIST CSF 2.0 MILESTONE"): redeploy the `demo` target or stop linking it.
 4. GitHub description, website link and topics are empty. A way to see new leads. Microsoft 365 against a real tenant.
-5. Review and merge the branch above (owner's call; a push to `staging` deploys). Unfixed Stitch items and AI-feature proposals: side-session notes and the session report.
+5. Unfixed Stitch items (error screens with stack traces, hard-coded Recovery chart, silent failed saves) and six AI-feature proposals: side-session notes and the session report.
 
 ## Open questions / gotchas
 - The sandbox demo orgs serve AWS Security Hub findings that include the test AWS account number (also served by the production API for those org ids). Not secret, but internal.
