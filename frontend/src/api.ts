@@ -15,7 +15,8 @@ export { getApiBaseUrl };
 
 // Re-exported for backwards compatibility — always reflects the runtime-resolved URL.
 // Prefer getApiBaseUrl() in new code to always get the current value.
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+// Strip a trailing slash: "/" (same-origin builds) plus "/health" would make a protocol-relative "//health".
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 
 // =============================================================================
 // ERROR TYPES

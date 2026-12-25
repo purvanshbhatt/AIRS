@@ -25,6 +25,8 @@ services:
       OFFLINE_MODE: "true"
       # No sign-in in this bundle: keep the UI on localhost or behind your own SSO proxy.
       AUTH_REQUIRED: "false"
+      # Encrypts stored connector credentials; without it they are kept as plaintext. Keep it: a new key cannot read old data.
+      ENCRYPTION_SECRET: ${ENCRYPTION_SECRET:?Set ENCRYPTION_SECRET (32 random bytes, urlsafe base64), see docs/AIRGAP.md}
       DEMO_MODE: "false"
       AIRS_USE_LLM: "true"
       LLM_PROVIDER: openai_compatible

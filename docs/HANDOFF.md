@@ -16,7 +16,7 @@ _Updated by the last agent session. Keep under 40 lines._
 - Logic Firewall `screen_prompt_input` now guards Gemini input in `llm_narrative`, `forensic_trail`, `agent_audits`, `smart_annotations`: instruction-takeover text means the deterministic fallback.
 
 ## Air-gapped install, branch `feat/airgap-local-llm` (2026-12-25, pushed, no PR; cut from `staging` `5f89243`)
-- `LLM_PROVIDER=openai_compatible` + `LLM_BASE_URL` sends narratives to a local server (`app/services/local_llm.py`, no Gemini SDK needed, no retries); `OFFLINE_MODE=true` keeps SQLite only (Firestore never initialised); `docker-compose.airgap.yml` puts api and llm on an internal network; `npm run build:airgap`; `docs/AIRGAP.md`. Backend 1932 passed, 5 skipped. Tested as processes in a no-network namespace; the compose images have not been built or run as containers. Gemini mode is unchanged by default.
+- `LLM_PROVIDER=openai_compatible` + `LLM_BASE_URL` sends narratives to a local server (`app/services/local_llm.py`, no Gemini SDK needed, no retries); `OFFLINE_MODE=true` keeps SQLite only (Firestore never initialised); `docker-compose.airgap.yml` puts api and llm on an internal network; `npm run build:airgap`; `docs/AIRGAP.md`. Backend 1932 passed, 5 skipped; frontend vitest 575 passed. Run as containers on 2026-12-25: org, assessment and score, local narrative, UI without sign-in, no egress from `api`/`llm` (details in `docs/AIRGAP.md`). Compose needs `ENCRYPTION_SECRET`. Gemini mode is unchanged by default.
 
 ## Keyless GitHub deploys (2026-12-19/20)
 - `scripts/setup_github_deploy_identity.sh`: WIF pool `github`, SA `github-deployer`, no key. `production` env needs owner approval, `main` only; `staging` allows `staging` and `dev`. `ci-deploy`: push to `staging`/`dev` deploys staging API and site; push to `main` waits for approval, promotes staging's image, then deploys `hosting:marketing` (never `hosting:demo`).
@@ -31,7 +31,7 @@ _Updated by the last agent session. Keep under 40 lines._
 2. Delete `orchestrator` and `researcher`? Restrict the Firebase browser API key to Firebase APIs? Add a GCP budget alert (Billing console; the Budget API is off)?
 3. `demo.resilai.org` shows a blank page ("LOCKED AT NIST CSF 2.0 MILESTONE"): redeploy the `demo` target or stop linking it.
 4. GitHub description, website link and topics are empty. A way to see new leads. Microsoft 365 against a real tenant. Unfixed Stitch items (error screens with stack traces, hard-coded Recovery chart, silent failed saves) and six AI-feature proposals: side-session notes and the session report.
-6. Air-gap: pull the llama.cpp and nginx images (owner OK), run the compose stack once as containers, then open a PR from `feat/airgap-local-llm` into `staging`. Launch video and copy: untracked `brag-output-2026-12-25-194213/`.
+6. Air-gap: open a PR from `feat/airgap-local-llm` into `staging` when wanted; self-host the Google Fonts for fully offline icons. Launch video and copy: untracked `brag-output-2026-12-25-194213/`.
 
 ## Open questions / gotchas
 - The sandbox demo orgs serve AWS Security Hub findings that include the test AWS account number (also served by the production API for those org ids). Not secret, but internal.
