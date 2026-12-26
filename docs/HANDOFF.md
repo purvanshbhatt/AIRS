@@ -15,7 +15,7 @@ _Updated by the last agent session. Keep under 40 lines._
 - New "AI Scam Readiness" page (`/ai-scam-readiness`, API `/api/ai-attack-readiness/{org_id}`): 9 fixed controls (call-back rule, code word, phishing-resistant MFA, assistant oversharing, agent approvals, AI add-ons, AI CLI flags, PHI BAA, training), each citing a real incident. Outside the 0-100 score. New table `ai_attack_answers`, migration `f4b2c8d1e7a3` (after `d7e4b1f2a9c3`). Staging has no `DATABASE_URL` (SQLite, tables from `create_all` at startup; the Alembic step is skipped). On staging the route answers 401 without a token and the page is in the bundle.
 - Logic Firewall `screen_prompt_input` now guards Gemini input in `llm_narrative`, `forensic_trail`, `agent_audits`, `smart_annotations`: instruction-takeover text means the deterministic fallback.
 
-## Air-gapped install, branch `feat/airgap-local-llm` (2026-12-25, pushed, no PR; cut from `staging` `5f89243`)
+## Air-gapped install, branch `feat/airgap-local-llm` (2026-12-25; PR #18 into `staging`, open; cut from `staging` `5f89243`)
 - `LLM_PROVIDER=openai_compatible` + `LLM_BASE_URL` sends narratives to a local server (`app/services/local_llm.py`, no Gemini SDK needed, no retries); `OFFLINE_MODE=true` keeps SQLite only (Firestore never initialised); `docker-compose.airgap.yml` puts api and llm on an internal network; `npm run build:airgap`; `docs/AIRGAP.md`. Backend 1932 passed, 5 skipped; frontend vitest 575 passed. Run as containers on 2026-12-25: org, assessment and score, local narrative, UI without sign-in, no egress from `api`/`llm` (details in `docs/AIRGAP.md`). Compose needs `ENCRYPTION_SECRET`. Gemini mode is unchanged by default.
 
 ## Keyless GitHub deploys (2026-12-19/20)
@@ -31,7 +31,7 @@ _Updated by the last agent session. Keep under 40 lines._
 2. Delete `orchestrator` and `researcher`? Restrict the Firebase browser API key to Firebase APIs? Add a GCP budget alert (Billing console; the Budget API is off)?
 3. `demo.resilai.org` shows a blank page ("LOCKED AT NIST CSF 2.0 MILESTONE"): redeploy the `demo` target or stop linking it.
 4. GitHub description, website link and topics are empty. A way to see new leads. Microsoft 365 against a real tenant. Unfixed Stitch items (error screens with stack traces, hard-coded Recovery chart, silent failed saves) and six AI-feature proposals: side-session notes and the session report.
-6. Air-gap: open a PR from `feat/airgap-local-llm` into `staging` when wanted; self-host the Google Fonts for fully offline icons. Launch video and copy: untracked `brag-output-2026-12-25-194213/`.
+6. Air-gap: review and merge PR #18 into `staging` (merge auto-deploys staging); self-host the Google Fonts for fully offline icons. Launch video and copy: untracked `brag-output-2026-12-25-194213/`.
 
 ## Open questions / gotchas
 - The sandbox demo orgs serve AWS Security Hub findings that include the test AWS account number (also served by the production API for those org ids). Not secret, but internal.
