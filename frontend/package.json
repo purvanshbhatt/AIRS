@@ -53,6 +53,7 @@
   },
   "overrides": {
     "eslint": "$eslint",
+    "@grpc/grpc-js": "~1.14.7",
     "websocket-driver": "^0.7.5",
     "vite": "^6.4.3",
     "react-router": "^7.18.0",
