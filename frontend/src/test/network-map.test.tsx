@@ -181,6 +181,25 @@ describe('NetworkMap', () => {
     expect(within(legend).getByText('needs attention')).toBeInTheDocument();
   });
 
+  it('turns the same 3D scene to a top-down orbital view, and pauses its motion', async () => {
+    wideScreen();
+    canvasSupport(fakeContext());
+    vi.mocked(api.getNetworkTopology).mockResolvedValue(topology);
+    renderWithRouter(<NetworkMap />);
+    await waitFor(() => expect(screen.getByTestId('network-map')).toBeInTheDocument());
+
+    const orbital = screen.getByRole('button', { name: /2D Orbital/ });
+    const spatial = screen.getByRole('button', { name: /3D Spatial/ });
+    expect(spatial).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(orbital);
+    expect(orbital).toHaveAttribute('aria-pressed', 'true');
+    expect(spatial).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('network-map-scene')).toBeInTheDocument(); // same scene, other angle
+
+    fireEvent.click(screen.getByRole('button', { name: /Pause orbit/ }));
+    expect(screen.getByRole('button', { name: /Resume orbit/ })).toBeInTheDocument();
+  });
+
   it('shows a tooltip on hover, opens the panel on click and closes it with Escape', async () => {
     wideScreen();
     const ctx = fakeContext();

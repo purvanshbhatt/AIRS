@@ -53,6 +53,18 @@ describe('layoutFloors', () => {
     expect(closest).toBeGreaterThan(15);
   });
 
+  it('puts each floor on its own ring around the one above, so a top-down view keeps floors apart', () => {
+    const positions = layoutFloors(sample);
+    const radius = (id: string) => Math.hypot(positions.get(id)!.x, positions.get(id)!.z);
+    const devices = sample.filter((n) => n.type === 'workstation' || n.type === 'server').map((n) => radius(n.id));
+    expect(radius('vpn-1')).toBe(0); // the only gateway sits in the middle
+    expect(radius('net-1')).toBeGreaterThan(0);
+    expect(Math.min(...devices)).toBeGreaterThan(radius('net-1'));
+    expect(radius('alice')).toBeGreaterThan(Math.max(...devices));
+    expect(radius('m365')).toBeGreaterThan(radius('alice'));
+    expect(radius('internet')).toBeGreaterThan(radius('m365')); // floats outside the outer ring
+  });
+
   it('handles an empty map', () => {
     expect(layoutFloors([]).size).toBe(0);
     const cam = fitCamera([]);
