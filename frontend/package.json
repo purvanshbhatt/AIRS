@@ -9,6 +9,7 @@
     "build:staging": "tsc -b && vite build --mode staging",
     "deploy:staging": "npm run build:staging && firebase deploy --only hosting:resilai-staging && node scripts/verify-deploy.js",
     "build:demo": "tsc -b && vite build --mode demo",
+    "build:airgap": "tsc -b && vite build --mode airgap",
     "build:production": "tsc -b && vite build --mode production && node scripts/prerender-seo.mjs dist-production",
     "lint": "eslint .",
     "test": "vitest run",

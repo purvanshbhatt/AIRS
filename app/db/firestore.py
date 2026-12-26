@@ -20,6 +20,7 @@ Collections:
 
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import os
@@ -56,6 +57,17 @@ class FirestoreUnavailableError(Exception):
     pass
 
 
+def _skip_when_offline(result):
+    """OFFLINE_MODE (air-gapped install): SQLite on a volume is the only store, so mirror writes are skipped."""
+    def wrap(fn):
+        @functools.wraps(fn)
+        def inner(*args, **kwargs):
+            from app.core.config import settings
+            return result if settings.OFFLINE_MODE else fn(*args, **kwargs)
+        return inner
+    return wrap
+
+
 def _init_firestore():
     """
     Initialize Firestore client.
@@ -70,6 +82,12 @@ def _init_firestore():
         return _firestore_available
 
     _firestore_init_attempted = True
+
+    from app.core.config import settings
+    if settings.OFFLINE_MODE:
+        # Air-gapped install: never reach for Google; reads fall back to SQLite.
+        _firestore_available = False
+        return False
 
     emulator_host = os.environ.get("FIRESTORE_EMULATOR_HOST")
 
@@ -257,6 +275,7 @@ def _decrypt_doc_fields(doc: Dict[str, Any]) -> Dict[str, Any]:
         return doc
 
 
+@_skip_when_offline(True)
 def firestore_save_org(org) -> bool:
     """
     Save/update an organization to Firestore.
@@ -278,6 +297,7 @@ def firestore_save_org(org) -> bool:
         raise FirestoreUnavailableError(f"Failed to save organization to Firestore: {exc}")
 
 
+@_skip_when_offline(True)
 def firestore_delete_org(org_id: str) -> bool:
     """
     Delete an organization from Firestore.
@@ -310,6 +330,7 @@ def _delete_document_tree(client, ref) -> int:
     return removed + 1
 
 
+@_skip_when_offline(0)
 def firestore_purge_org_documents(org_id: str) -> int:
     """
     Erase every Firestore document that belongs to an organization, apart
@@ -588,6 +609,7 @@ def _decrypt_assessment_doc(doc: Dict[str, Any]) -> Dict[str, Any]:
     return _decrypt_doc_fields(doc)
 
 
+@_skip_when_offline(True)
 def firestore_save_assessment(assessment, answers: Optional[List[Any]] = None,
                               scores: Optional[List[Any]] = None,
                               findings: Optional[List[Any]] = None) -> bool:
@@ -611,6 +633,7 @@ def firestore_save_assessment(assessment, answers: Optional[List[Any]] = None,
         raise FirestoreUnavailableError(f"Failed to save assessment to Firestore: {exc}")
 
 
+@_skip_when_offline(True)
 def firestore_delete_assessment(assessment_id: str) -> bool:
     """Delete an assessment from Firestore."""
     require_firestore()
@@ -804,6 +827,7 @@ def sync_assessments_from_firestore(db_session) -> int:
 # Intelligence Packet Persistence
 # ═══════════════════════════════════════════════════════════════════════
 
+@_skip_when_offline(True)
 def firestore_upsert_remediation_ledger(
     *,
     org_id: str,
@@ -912,6 +936,7 @@ def firestore_upsert_remediation_ledger(
 # Cloud Metadata Persistence (No SQL migration required)
 # ═══════════════════════════════════════════════════════════════════════
 
+@_skip_when_offline(True)
 def firestore_set_assessment_lifecycle(
     assessment_id: str,
     status: str,
@@ -958,6 +983,7 @@ def firestore_get_assessment_lifecycle(assessment_id: str) -> Dict[str, Any]:
         return {}
 
 
+@_skip_when_offline(True)
 def firestore_save_finding_tracking(
     assessment_id: str,
     finding_id: str,
@@ -1032,6 +1058,7 @@ def _wazuh_config_to_doc(config) -> Dict[str, Any]:
     from app.core.security.encryption import SENSITIVE_INTEGRATION_FIELDS
     return _encrypt_doc_fields(doc, SENSITIVE_INTEGRATION_FIELDS)
 
+@_skip_when_offline(True)
 def firestore_save_wazuh_config(config) -> bool:
     """Save/update a WazuhConfig to Firestore."""
     require_firestore()
@@ -1047,6 +1074,7 @@ def firestore_save_wazuh_config(config) -> bool:
         logger.error("CRITICAL: Firestore save_wazuh_config failed for org %s: %s", config.org_id, exc)
         raise FirestoreUnavailableError(f"Failed to save wazuh config to Firestore: {exc}")
 
+@_skip_when_offline(True)
 def firestore_delete_wazuh_config(org_id: str) -> bool:
     """Delete a WazuhConfig from Firestore."""
     require_firestore()

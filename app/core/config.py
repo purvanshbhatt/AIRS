@@ -150,6 +150,8 @@ class Settings(BaseSettings):
     # Database
     # ===========================================
     DATABASE_URL: str = "sqlite:///./airs.db"
+    # Air-gapped install: SQLite (on a volume) is the only store; Firestore is never contacted.
+    OFFLINE_MODE: bool = False
     DATABASE_REPLICA_URL: Optional[str] = None
     
     # ===========================================
@@ -204,7 +206,9 @@ class Settings(BaseSettings):
     #   - Maturity tier/level
     #   - Findings (severity, count, recommendations)
     AIRS_USE_LLM: bool = False
-    LLM_PROVIDER: str = "gemini"
+    LLM_PROVIDER: str = "gemini"  # or "openai_compatible" for a local server (air-gapped)
+    LLM_BASE_URL: Optional[str] = None  # openai_compatible only, e.g. http://llm:8080/v1
+    LLM_API_KEY: Optional[str] = None  # openai_compatible only; most local servers ignore it
     GEMINI_API_KEY: Optional[str] = None
     LLM_MODEL: str = "gemini-3-flash"
     GEMINI_MODEL: str = "gemini-3-flash"  # Alias for backwards compatibility
@@ -313,7 +317,9 @@ class Settings(BaseSettings):
                 )
             
             # In production with LLM enabled, either API key or ADC should exist
-            if self.AIRS_USE_LLM and not self.GEMINI_API_KEY and not self.GCP_PROJECT_ID:
+            if self.AIRS_USE_LLM and self.LLM_PROVIDER == "openai_compatible" and not self.LLM_BASE_URL:
+                print("WARNING: LLM_PROVIDER=openai_compatible but LLM_BASE_URL is not set.", file=sys.stderr)
+            elif self.AIRS_USE_LLM and self.LLM_PROVIDER != "openai_compatible" and not self.GEMINI_API_KEY and not self.GCP_PROJECT_ID:
                 print(
                     "WARNING: AIRS_USE_LLM=true but neither GEMINI_API_KEY nor GCP_PROJECT_ID is set.",
                     file=sys.stderr
@@ -487,6 +493,8 @@ class Settings(BaseSettings):
         """
         if not self.AIRS_USE_LLM:
             return False
+        if self.LLM_PROVIDER == "openai_compatible":
+            return bool(self.LLM_BASE_URL)
         # In demo mode, allow LLM even without explicit API key (use ADC/fallback)
         if self.DEMO_MODE:
             return True
