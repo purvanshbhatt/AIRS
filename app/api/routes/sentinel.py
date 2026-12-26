@@ -8,7 +8,7 @@ from app.models.telemetry_event import TelemetryEvent
 from app.models.connector import Connector, ConnectorType, ConnectorStatus
 from app.sentinel.evidence.models import TelemetryEvidence
 from app.sentinel.twin.models import SentinelSimulation
-from app.sentinel.evidence.engine import generate_evidence_from_telemetry
+from app.sentinel.evidence.engine import generate_evidence_from_telemetry, evidence_for_org
 from app.sentinel.twin.engine import execute_simulation
 from app.sentinel.board_intelligence.generator import generate_board_report
 
@@ -28,7 +28,7 @@ def get_current_org(
 
 @router.get("/status")
 def get_sentinel_status(db: Session = Depends(get_db), org_id: str = Depends(get_current_org)):
-    active_evidence = db.query(TelemetryEvidence).filter(
+    active_evidence = evidence_for_org(db, org_id).filter(
         TelemetryEvidence.telemetry_verified == True
     ).count()
     return {
@@ -44,9 +44,7 @@ def get_telemetry(db: Session = Depends(get_db), org_id: str = Depends(get_curre
 
 @router.get("/evidence")
 def get_evidence(db: Session = Depends(get_db), org_id: str = Depends(get_current_org)):
-    # Using org_id from auth to filter implicitly by joining or filtering if org_id was on evidence
-    # Evidence belongs to org implicitly via raw event, but for demo we just return all
-    evidence = db.query(TelemetryEvidence).order_by(TelemetryEvidence.created_at.desc()).limit(50).all()
+    evidence = evidence_for_org(db, org_id).order_by(TelemetryEvidence.created_at.desc()).limit(50).all()
     return [{
         "id": e.id, "evidence_type": e.evidence_type, "severity": e.severity, 
         "domain": e.control_domain, "framework": e.framework_mapping
@@ -74,8 +72,10 @@ def list_simulations(db: Session = Depends(get_db), org_id: str = Depends(get_cu
 @router.get("/reports/{simulation_id}")
 def get_board_report(simulation_id: str, db: Session = Depends(get_db), org_id: str = Depends(get_current_org)):
     try:
-        report = generate_board_report(db, simulation_id)
+        report = generate_board_report(db, simulation_id, org_id)
         return report
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Simulation not found")
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

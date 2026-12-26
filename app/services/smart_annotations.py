@@ -118,7 +118,12 @@ async def generate_annotations(
             "llm_generated": False,
         }
 
-    client = _get_genai_client()
+    from app.services.logic_firewall import screen_prompt_input
+
+    takeover = screen_prompt_input(capped)
+    if takeover:
+        logger.warning("Logic Firewall: instruction text in findings (%s); using fallback annotations", "; ".join(takeover))
+    client = None if takeover else _get_genai_client()
     if client is None:
         return {
             "annotations": _generate_fallback_annotations(capped),

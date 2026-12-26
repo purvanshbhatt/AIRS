@@ -571,7 +571,7 @@ class TestAuditCalendarEnrich:
         enriched = svc.enrich_response(entry)
         assert enriched.is_upcoming is False
 
-    def test_past_audit_days_until_is_zero(self, db):
+    def test_past_audit_is_overdue_not_today(self, db):
         org = _make_org(db)
         svc = AuditCalendarService(db, org.id)
         past_date = datetime.now(timezone.utc) - timedelta(days=30)
@@ -580,7 +580,25 @@ class TestAuditCalendarEnrich:
             audit_date=past_date,
         ))
         enriched = svc.enrich_response(entry)
-        assert enriched.days_until_audit == 0
+        # Negative so the calendar can show "30 days overdue"; it used to clamp to 0 ("Today!").
+        assert enriched.days_until_audit == -30
+        assert enriched.is_upcoming is False
+        assert svc.get_forecast(entry).days_until_audit == 0
+
+    def test_audit_tomorrow_is_one_day_away_at_any_hour(self, db):
+        # A date picker sends midnight. At 21:00 UTC the old floor of the
+        # timedelta made tomorrow's audit read as 0 days ("Today!", "Critical").
+        org = _make_org(db)
+        svc = AuditCalendarService(db, org.id)
+        tomorrow = (datetime.now(timezone.utc) + timedelta(days=1)).date()
+        entry = svc.create(AuditCalendarCreate(
+            framework="HIPAA",
+            audit_date=datetime(tomorrow.year, tomorrow.month, tomorrow.day),
+        ))
+        enriched = svc.enrich_response(entry)
+        assert enriched.days_until_audit == 1
+        assert enriched.is_upcoming is True
+        assert svc.get_forecast(entry).days_until_audit == 1
 
 
 class TestAuditForecast:
@@ -998,6 +1016,21 @@ class TestGovernanceAPI:
     def _create_org(self):
         org = _make_org(self.db, industry="technology", owner_uid="dev-user")
         return org
+
+    def test_audit_calendar_counts_calendar_days_from_the_date_picker(self):
+        # The page posts <input type="date"> values ("YYYY-MM-DD").
+        org = self._create_org()
+        today = datetime.now(timezone.utc).date()
+        for offset in (1, -3):
+            day = (today + timedelta(days=offset)).isoformat()
+            resp = self.client.post(
+                f"/api/governance/{org.id}/audit-calendar",
+                json={"framework": "HIPAA", "audit_date": day},
+            )
+            assert resp.status_code == 201, resp.text
+        data = self.client.get(f"/api/governance/{org.id}/audit-calendar").json()
+        assert [e["days_until_audit"] for e in data["entries"]] == [-3, 1]
+        assert data["upcoming_count"] == 1
 
     def test_get_profile_empty(self):
         org = self._create_org()

@@ -3641,3 +3641,31 @@ Affected Teams:
 * Frontend
 * DevOps
 
+Date: 2026-12-23
+Agent: Claude Code (Opus 5.5), side session of "ResilAI VC positioning gaps"
+Task: Read the Google Stitch loops and fix what they found; fix the audit calendar; rebuild the network map simpler but still 3D; research AI-enabled attacks and build the most useful features for small businesses and clinics.
+Changes Made:
+* Tenant isolation: `app/sentinel/evidence/engine.py` (`evidence_for_org`), Sentinel twin, board report and routes scoped by org; Wazuh legacy routes call `require_org_access`; `/ws/telemetry` takes a first-message token and refuses other orgs (1008); frontend sends the token and stops reconnecting on 1008.
+* Audit calendar: `days_until` in `app/services/governance/audit_calendar.py`; `frontend/src/lib/auditCalendar.ts`; `AuditCalendar.tsx` shows forecast errors.
+* Network map: `NetworkScene3D.tsx`, `NetworkList.tsx`, `NetworkMap.tsx` rewired; `Graph2D`, `Graph3D`, `Graph3DLite` and their test deleted; Settings "2D" option is now "List" (stored value unchanged).
+* AI Scam Readiness: `app/services/ai_attack_readiness.py`, `app/api/ai_attack_readiness.py`, `app/models/ai_attack_answer.py`, migration `alembic/versions/f4b2c8d1e7a3_add_ai_attack_answers.py`, `frontend/src/pages/AiAttackReadiness.tsx`, route and sidebar link.
+* Logic Firewall: `screen_prompt_input` in `app/services/logic_firewall.py`, used by `llm_narrative.py`, `forensic_trail.py`, `agent_audits.py`, `smart_annotations.py`.
+Files Modified:
+* See the branch diff against `staging`. Tests: `tests/test_tenant_leaks_stitch.py`, `tests/test_ai_attack_readiness.py`, `tests/test_prompt_injection_screen.py`, `tests/test_governance.py`, `frontend/src/test/audit-calendar-dates.test.ts`, `network-map.test.tsx`, `network-scene-3d.test.ts`, `ai-attack-readiness.test.tsx`, `settings-real-data.test.tsx`.
+Dependencies:
+* None added. `three`, `3d-force-graph`, `react-force-graph-2d`, `@types/three` are now unused but still listed (npm could not fetch on this machine).
+Verification:
+* Backend 1927 passed, 5 skipped. `tsc -b` clean; vitest 575 passed in 36 files; `npm run build` ok. Alembic upgrade from empty to `f4b2c8d1e7a3` ok.
+* Browser (local worktree servers): audit calendar before and after; network map rotate, hover, click, zoom, list view; AI Scam Readiness on the demo org (read-only) and on a real local org (answers saved and reloaded); telemetry socket serves the caller's org and refuses another.
+* Not checked: staging or production, a real Wazuh sync, Gemini with a live key.
+Business Impact:
+* One tenant can no longer read another tenant's Sentinel evidence, board reports or live telemetry.
+* Owners get a plain checklist against the AI scams they actually face, each item tied to a real incident.
+Next Recommended Task:
+* Owner review of the branch, then merge into `staging`. Then the unfixed Stitch items (error boundaries, CI running vitest, ESLint).
+Blocked By:
+* Nothing for the branch. DNS A records for `api.resilai.org` are still the parent session's open item.
+Affected Teams:
+* Backend
+* Frontend
+* Security
