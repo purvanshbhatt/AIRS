@@ -17,6 +17,7 @@ from sqlalchemy import (
     ForeignKey, Enum as SQLEnum, JSON,
 )
 from sqlalchemy.dialects.sqlite import CHAR
+from sqlalchemy.orm import validates
 from sqlalchemy.sql import func
 
 from app.db.database import Base
@@ -162,6 +163,14 @@ class Connector(Base):
     __table_args__ = (
         Index("ix_connector_org_type", "org_id", "connector_type"),
     )
+
+    @validates("connector_type", "auth_method", "status")
+    def _supported_value(self, key: str, value: str) -> str:
+        """Refuse a value the column's enum lacks: SQLite stores it, then every read of the row fails."""
+        supported = self.__table__.c[key].type.enums
+        if value not in supported:
+            raise ValueError(f"Unsupported {key} '{value}'. Use one of: {', '.join(supported)}.")
+        return value
 
     def __repr__(self) -> str:
         return (

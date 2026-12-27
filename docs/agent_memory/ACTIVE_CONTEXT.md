@@ -8,6 +8,9 @@ Status: Branch `fix/stitch-calendar-netmap-ai-threats` pushed (not merged): Stit
   - AI scams answers and audit dates are mirrored, so a restart no longer loses them.
   - `GET /api/narratives/{id}/executive-summary` and `/roadmap` always answered 500; fixed.
   - Waiting for the owner: the hourly alerts job, the extra Microsoft permission, whether the first connected system is free.
+- 2026-12-27 Connector value check (branch `fix/connector-type-check` from `staging` at `afaf259`):
+  - The `Connector` model refuses a type, auth method or status its enum lacks. Before, SQLite stored it and every later read of the row failed: the connector list answered 500, and the sync sweep would stop for every organization.
+  - One such record (`gcp`) is still in the staging Firestore. The restore skips it and logs a warning. It was not deleted.
 - 2026-12-27 Organization ownership on the remaining routes (branch `fix/org-ownership-checks`, on top of `fix/backend-org-access-and-no-score-state`):
   - Agent audits (all eight routes, by one router dependency; demo organizations still return sample data), pilot cancel, milestones and confidence, Monday-morning actions, evidence lineage, telemetry ROI and the Wazuh connect form answer 404 for an organization the caller does not own.
   - Telemetry ROI without `org_id` uses the caller's own first organization.
