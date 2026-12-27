@@ -161,6 +161,7 @@ async def test_request_with_backoff_429(mock_sleep):
 @patch("app.connectors.microsoft.IntuneService.fetch_devices")
 @patch("app.connectors.microsoft.EntraIDService.fetch_users_and_mfa")
 @patch("app.connectors.microsoft.DefenderService.fetch_alerts")
+@patch("app.connectors.microsoft.EntraAppService.fetch_ai_apps", new=AsyncMock(return_value={"ai_apps_state": "permission_missing"}))
 async def test_connector_sync_normalization(
     mock_fetch_alerts, mock_fetch_users, mock_fetch_devices
 ):
@@ -230,6 +231,7 @@ async def test_connector_sync_normalization(
     assert len(payload.intune_devices) == 2
     assert len(payload.entra_users) == 2
     assert len(payload.defender_alerts) == 1
+    assert payload.ai_apps_state == "permission_missing"  # the rest of the sync is not affected
     
     # Verify pre-computed summary statistics
     summary = payload.summary

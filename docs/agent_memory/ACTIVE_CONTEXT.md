@@ -3,6 +3,11 @@ Date: 2026-12-23
 Status: Branch `fix/stitch-calendar-netmap-ai-threats` pushed (not merged): Stitch loop fixes (tenant leaks, telemetry socket auth), audit calendar day counting, network map rebuilt, AI Scam Readiness check, Logic Firewall on Gemini inputs. Backend 1927 passed; vitest 575 passed; build ok.
 
 ## Recent Actions
+- 2026-12-27 Backend for the native Android app (branch `fix/narrative-get-routes` from `staging` at `ea0829d`; the app itself is on `feat/android-v1`):
+  - Suspicious-request log, live checks per framework (HIPAA Security Rule, NIST CSF 2.0), phone alerts, and AI apps found in Microsoft 365. Contract with real responses: `docs/dev/android-api-contract.md`.
+  - AI scams answers and audit dates are mirrored, so a restart no longer loses them.
+  - `GET /api/narratives/{id}/executive-summary` and `/roadmap` always answered 500; fixed.
+  - Waiting for the owner: the hourly alerts job, the extra Microsoft permission, whether the first connected system is free.
 - 2026-12-27 Organization ownership on the remaining routes (branch `fix/org-ownership-checks`, on top of `fix/backend-org-access-and-no-score-state`):
   - Agent audits (all eight routes, by one router dependency; demo organizations still return sample data), pilot cancel, milestones and confidence, Monday-morning actions, evidence lineage, telemetry ROI and the Wazuh connect form answer 404 for an organization the caller does not own.
   - Telemetry ROI without `org_id` uses the caller's own first organization.

@@ -9,6 +9,7 @@ by ResilAI and nothing is a compliance result.
 """
 
 import json
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -20,11 +21,30 @@ from app.core.demo_guard import require_writable
 from app.db.database import get_db
 from app.models.ai_act_system import AIActSystem
 from app.services.governance import eu_ai_act
+from app.services.questionnaires.insurance_answers import (
+    MS_TYPES,
+    EvidenceSnapshot,
+    load_connector_states,
+    load_persisted_events,
+    ms_payload,
+    read_source,
+)
 
 router = APIRouter(prefix="/ai-act", tags=["EU AI Act"])
 
 Role = Literal["deployer", "provider"]
 ObligationStatus = Literal["not_answered", "in_place", "not_in_place"]
+
+
+DISCOVERY_NOTE = (
+    "Apps are picked by name, so one with a neutral name can be missing. Microsoft's own Copilot, and AI used "
+    "outside Microsoft 365, are not covered."
+)
+NOT_READ = {
+    "permission_missing": "The Microsoft 365 connection is not allowed to read the list of apps, so this was not checked.",
+    "read_failed": "The list of apps could not be read from Microsoft 365 at the last sync, so this was not checked.",
+    "not_checked": "Microsoft 365 has not been checked for AI apps yet. The next sync does it if the connection allows it.",
+}
 
 
 def _clean(value: str) -> str:
@@ -135,6 +155,43 @@ def list_systems(
         "total": len(items),
         "by_risk_class": counts,
         "disclaimer": eu_ai_act.DISCLAIMER,
+    }
+
+
+@router.get("/{org_id}/discovered")
+def list_discovered_apps(
+    org_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_auth),
+) -> Dict[str, Any]:
+    """Apps in the connected Microsoft 365 that look like AI apps, from the last sync.
+
+    ``apps`` is only meaningful when ``state`` is ``checked``; any other state
+    means nobody looked, and ``message`` says why.
+    """
+    require_org_access(db, user, org_id)
+    now = datetime.now(timezone.utc)
+    read = read_source(EvidenceSnapshot(
+        org_id=org_id, events=load_persisted_events(db, org_id, now),
+        connectors=load_connector_states(db, org_id), demo=False, now=now,
+    ), "microsoft", MS_TYPES)
+    found = (ms_payload(read) or {}) if read.fresh else {}
+    state = found.get("ai_apps_state", "not_checked") if read.fresh else read.state
+    checked = state == "checked"
+    listed = {
+        _clean(name).casefold()
+        for (name,) in db.query(AIActSystem.name).filter(AIActSystem.org_id == org_id)
+    }
+    return {
+        "org_id": org_id,
+        "state": state,
+        "message": None if checked else NOT_READ.get(state, read.reason),
+        "as_of": read.as_of.isoformat() if read.as_of else None,
+        "apps": [
+            {**app, "in_inventory": _clean(app["name"]).casefold() in listed} for app in found.get("ai_apps", [])
+        ] if checked else [],
+        "other_app_count": found.get("other_app_count") if checked else None,
+        "note": DISCOVERY_NOTE,
     }
 
 

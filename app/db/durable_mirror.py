@@ -62,6 +62,15 @@ MIRROR_SPECS: List[MirrorSpec] = [
     MirrorSpec("auditor_links", max_restore=2000, restore_window_days=30),
     # EU AI Act inventory: what the owner typed about each AI system.
     MirrorSpec("ai_act_systems", max_restore=5000),
+    # What the owner typed on the AI scams checklist and the audit calendar.
+    MirrorSpec("ai_attack_answers"),
+    MirrorSpec("audit_calendar"),
+    # Evidence that suspicious requests were checked.
+    MirrorSpec("request_checks"),
+    # Phones, and what each organization was last told: without the second table
+    # every restart would announce the same change again.
+    MirrorSpec("alert_devices"),
+    MirrorSpec("alert_states"),
     # Registered when the vulnerability-intelligence models exist.
     MirrorSpec("tech_web_assets"),
     MirrorSpec("web_assets"),

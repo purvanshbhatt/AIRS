@@ -31,6 +31,17 @@ class DefenderAlertTelemetry(BaseModel):
     device_id: Optional[str] = Field(None, description="ID of the affected device, if applicable.")
 
 
+class AIAppTelemetry(BaseModel):
+    """An app from outside Microsoft that looks like an AI app and was added to the tenant."""
+    app_id: str = Field(..., description="Application (client) ID.")
+    name: str = Field(..., description="Display name.")
+    publisher: Optional[str] = Field(None, description="Verified publisher, when there is one.")
+    enabled: bool = Field(..., description="False when sign-in to the app is switched off.")
+    permissions: List[str] = Field(default_factory=list, description="Delegated permissions granted to the app.")
+    granted_for_everyone: bool = Field(False, description="True when an administrator agreed for all staff.")
+    people_count: int = Field(0, description="How many people agreed for themselves.")
+
+
 class TelemetryPayload(BaseModel):
     """Standardized top-level telemetry payload for the Microsoft Security Graph connector."""
     organization_id: str = Field(..., description="Tenant organization ID.")
@@ -39,6 +50,9 @@ class TelemetryPayload(BaseModel):
     intune_devices: List[IntuneDeviceTelemetry] = Field(default_factory=list, description="Intune managed devices telemetry.")
     entra_users: List[EntraUserTelemetry] = Field(default_factory=list, description="Entra ID user identity telemetry.")
     defender_alerts: List[DefenderAlertTelemetry] = Field(default_factory=list, description="Microsoft Defender alerts telemetry.")
+    ai_apps_state: str = Field("not_checked", description="checked, permission_missing, read_failed or not_checked.")
+    ai_apps: List[AIAppTelemetry] = Field(default_factory=list, description="Apps that look like AI apps.")
+    other_app_count: Optional[int] = Field(None, description="Other apps from outside Microsoft; None when not read.")
     summary: Dict[str, Any] = Field(
         default_factory=dict,
         description="Pre-computed summary statistics (e.g. compliance_rate, mfa_enforced_rate, active_high_severity_alerts)."

@@ -12,10 +12,11 @@ Exposes:
   GET  /api/v1/reference/status    — live API status for the in-app explorer
   GET  /api/v1/questionnaires/insurance      — cyber-insurance answer pack from live evidence
   GET  /api/v1/questionnaires/insurance/pdf  — the same pack as a PDF to review and sign
+  GET  /api/v1/questionnaires/frameworks     — the same evidence per HIPAA and NIST CSF requirement
 """
 
 from fastapi import APIRouter
-from app.api.v1 import methodology, pilot_leads, integrations, telemetry, frameworks, config, governance_webhook, connectors, telemetry_events, mobile, inventory, continuous_scoring, simulations, policies, metrics, telemetry_roi, intelligence, control_verification, readiness, technology, decisions, reports, evidence, network, api_reference, questionnaires, ai_act, contact
+from app.api.v1 import methodology, pilot_leads, integrations, telemetry, frameworks, config, governance_webhook, connectors, telemetry_events, mobile, inventory, continuous_scoring, simulations, policies, metrics, telemetry_roi, intelligence, control_verification, readiness, technology, decisions, reports, evidence, network, api_reference, questionnaires, ai_act, contact, request_checks, alerts
 
 router = APIRouter()
 router.include_router(config.router, tags=["config"])
@@ -25,6 +26,8 @@ router.include_router(integrations.router, tags=["integrations"])
 router.include_router(telemetry.router, tags=["telemetry"])
 router.include_router(frameworks.router, tags=["frameworks"])
 router.include_router(ai_act.router)
+router.include_router(request_checks.router)
+router.include_router(alerts.router)
 router.include_router(governance_webhook.router, tags=["governance"])
 router.include_router(connectors.router, tags=["connectors"])
 router.include_router(network.router, tags=["network"])

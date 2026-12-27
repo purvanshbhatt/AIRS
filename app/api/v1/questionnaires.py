@@ -3,6 +3,7 @@ Questionnaire answer packs.
 
 GET /api/v1/questionnaires/insurance?org_id=...      the pack as JSON
 GET /api/v1/questionnaires/insurance/pdf?org_id=...  the same pack as a PDF to review and sign
+GET /api/v1/questionnaires/frameworks?org_id=...     the same evidence per HIPAA and NIST CSF requirement
 
 Answers come from ``app.services.questionnaires.insurance_answers``: one
 deterministic answer per question of the generic small-business
@@ -92,6 +93,25 @@ async def get_insurance_answer_pack(
     user: Optional[User] = Depends(get_optional_user),
 ):
     return _pack(db, org_id, user)
+
+
+@router.get(
+    "/frameworks",
+    summary="Live checks per framework requirement",
+    description=(
+        "The answer pack's telemetry checks grouped by the HIPAA Security Rule and NIST CSF 2.0 requirement each "
+        "one supports, with source and time. Missing or stale evidence gives `not_verified`, never a pass. "
+        "Supporting a requirement is not the same as being compliant with it."
+    ),
+)
+async def get_framework_checks(
+    org_id: str = Query(..., min_length=1, description="Organization ID (active workspace)"),
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(get_optional_user),
+):
+    from app.services.questionnaires.framework_checks import build_framework_checks
+
+    return build_framework_checks(_pack(db, org_id, user))
 
 
 @router.get(
