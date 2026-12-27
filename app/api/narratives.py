@@ -113,19 +113,19 @@ async def generate_narratives(
         maturity_name=assessment.get("maturity_name", "Initial"),
         domain_scores=[
             {
-                "domain_id": s.get("domain_id"),
-                "domain_name": s.get("domain_name"),
-                "score": s.get("score", 0),
-                "weight": s.get("weight", 0)
+                "domain_id": s.domain_id,
+                "domain_name": s.domain_name,
+                "score": s.score * 20,  # stored 0-5, shown as a percentage
+                "weight": s.weight
             }
-            for s in assessment.get("scores", [])
+            for s in assessment["scores"]
         ]
     )
     
     # Get findings
-    answers = {a["question_id"]: a["value"] for a in assessment.get("answers", [])}
-    domain_scores = {s["domain_id"]: s["score"] for s in assessment.get("scores", [])}
-    findings_raw = generate_findings(answers, domain_scores)
+    findings_raw = generate_findings(
+        service.get_answers_dict(assessment_id), {"domains": assessment["scores"]}
+    )
     
     # Convert to FindingContext
     finding_contexts = [
@@ -207,7 +207,7 @@ async def get_executive_summary(
     Convenience endpoint for quick access.
     """
     request = NarrativeRequest(narrative_types=[NarrativeType.EXECUTIVE_SUMMARY])
-    response = await generate_narratives(assessment_id, request, db)
+    response = await generate_narratives(assessment_id, request, db, user)
     
     return {
         "assessment_id": assessment_id,
@@ -229,7 +229,7 @@ async def get_roadmap(
     Convenience endpoint for quick access.
     """
     request = NarrativeRequest(narrative_types=[NarrativeType.ROADMAP])
-    response = await generate_narratives(assessment_id, request, db)
+    response = await generate_narratives(assessment_id, request, db, user)
     
     return {
         "assessment_id": assessment_id,

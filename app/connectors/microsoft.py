@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+import re
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -27,6 +28,7 @@ from app.schemas.microsoft import (
     IntuneDeviceTelemetry,
     EntraUserTelemetry,
     DefenderAlertTelemetry,
+    AIAppTelemetry,
 )
 
 logger = logging.getLogger("airs.connectors.microsoft")
@@ -243,6 +245,81 @@ class DefenderService:
         return normalized
 
 
+# Tenants that own Microsoft's own apps.
+MICROSOFT_TENANTS = {"f8cdef31-a31e-4b4a-93e4-5f571e91255a", "72f988bf-86f1-41af-91ab-2d7cd011db47"}
+MAX_GRAPH_PAGES = 100
+# shortcut: known names only, so an AI app with a neutral name is counted under other_app_count; extend the list as they appear.
+AI_APP_PATTERN = re.compile(
+    r"gpt|openai|anthropic|copilot|perplexity|deepseek|grammarly|fireflies|notetaker"
+    r"|\b(?:ai|llm|claude|gemini|mistral|otter)\b",
+    re.IGNORECASE,
+)
+
+
+class EntraAppService:
+    """Finds AI apps that staff or an administrator let into Microsoft 365.
+
+    Needs Directory.Read.All, which is optional: without it Graph answers 403
+    and the result says so. Only delegated permissions are read.
+    """
+
+    def __init__(self, client: httpx.AsyncClient, base_url: str):
+        self.client = client
+        self.base_url = base_url
+
+    async def _read_all(self, path: str, params: Optional[Dict[str, str]] = None) -> List[Dict[str, Any]]:
+        """Every page, or an error: half a list must not look complete."""
+        url: Optional[str] = f"{self.base_url}/{path}"
+        rows: List[Dict[str, Any]] = []
+        for _ in range(MAX_GRAPH_PAGES):
+            resp = await request_with_backoff(self.client, "GET", url, params=params)
+            resp.raise_for_status()
+            page = resp.json()
+            rows += page.get("value", [])
+            url, params = page.get("@odata.nextLink"), None
+            if not url:
+                return rows
+            if not url.startswith(f"{self.base_url}/"):  # the request carries the sign-in token
+                raise ValueError("Next page is not on Microsoft Graph")
+        raise ValueError(f"More than {MAX_GRAPH_PAGES} pages")
+
+    async def fetch_ai_apps(self) -> Dict[str, Any]:
+        """The ``ai_apps*`` fields of TelemetryPayload. Never raises: the rest of the sync must go on."""
+        try:
+            principals = await self._read_all("servicePrincipals", {
+                "$select": "id,appId,displayName,accountEnabled,servicePrincipalType,"
+                           "appOwnerOrganizationId,verifiedPublisher"
+            })
+            grants = await self._read_all("oauth2PermissionGrants")
+        except httpx.HTTPStatusError as exc:
+            logger.warning("Failed to fetch Entra apps: %d", exc.response.status_code)
+            return {"ai_apps_state": "permission_missing" if exc.response.status_code == 403 else "read_failed"}
+        except Exception as exc:
+            logger.warning("Failed to fetch Entra apps: %s", exc)
+            return {"ai_apps_state": "read_failed"}
+
+        ai_apps, others = [], 0
+        for app in principals:
+            if app.get("servicePrincipalType") != "Application" or app.get("appOwnerOrganizationId") in MICROSOFT_TENANTS:
+                continue
+            name = app.get("displayName") or ""
+            publisher = (app.get("verifiedPublisher") or {}).get("displayName")
+            if not AI_APP_PATTERN.search(f"{name} {publisher or ''}"):
+                others += 1
+                continue
+            own = [g for g in grants if g.get("clientId") == app.get("id")]
+            ai_apps.append(AIAppTelemetry(
+                app_id=app.get("appId") or "",
+                name=name,
+                publisher=publisher,
+                enabled=app.get("accountEnabled") is not False,
+                permissions=sorted({scope for g in own for scope in (g.get("scope") or "").split()}),
+                granted_for_everyone=any(g.get("consentType") == "AllPrincipals" for g in own),
+                people_count=len({g["principalId"] for g in own if g.get("principalId")}),
+            ).model_dump())
+        return {"ai_apps_state": "checked", "ai_apps": ai_apps, "other_app_count": others}
+
+
 # ---------------------------------------------------------------------------
 # Connector Implementation
 # ---------------------------------------------------------------------------
@@ -352,6 +429,7 @@ class MicrosoftConnector(Connector):
             intune_devices, entra_users, defender_alerts = await asyncio.gather(
                 intune_task, entra_task, defender_task
             )
+            apps = await EntraAppService(client, self._graph_base_url).fetch_ai_apps()
 
         # Calculate telemetry summary statistics
         total_devices = len(intune_devices)
@@ -390,6 +468,7 @@ class MicrosoftConnector(Connector):
             entra_users=entra_users,
             defender_alerts=defender_alerts,
             summary=summary,
+            **apps,
         )
 
         event = NormalizedEvent(

@@ -267,6 +267,14 @@ class Settings(BaseSettings):
     # Without a key NVD allows 5 requests / 30 s; with a key 50 requests / 30 s.
     NVD_API_KEY: Optional[str] = None
 
+    # ===========================================
+    # Alerts (hourly run started by Cloud Scheduler)
+    # ===========================================
+    # POST /api/v1/alerts/run answers 404 until both are set: the audience of the
+    # job's Google identity token, and the service account the job runs as.
+    ALERTS_JOB_AUDIENCE: Optional[str] = None
+    ALERTS_JOB_SERVICE_ACCOUNT: Optional[str] = None
+
     model_config = SettingsConfigDict(
         case_sensitive=True,
         # env_file is set dynamically in settings_customise_sources

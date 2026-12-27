@@ -24,9 +24,11 @@ from app.models.assessment import Assessment, AssessmentStatus
 from app.models.connector import Connector
 from app.models.evidence import EvidenceLedger
 from app.models.organization import Organization
+from app.models.score import Score
 from app.models.wazuh_config import WazuhConfig
 from app.models.webhook import Webhook
 from app.services.integrations import deliver_webhook, hash_api_key
+from app.services.llm_narrative import LLMNarrativeGenerator
 from app.services.pilot_program import PILOT_MILESTONES, activate_pilot, get_pilot
 
 OWN = "own-org"
@@ -239,3 +241,54 @@ def test_mock_auth_is_refused_on_a_standby_deployment(monkeypatch):
     with pytest.raises(HTTPException) as refused:
         verify_firebase_token("0123456789abcdef")
     assert refused.value.status_code == 503
+
+
+@pytest.fixture
+def scored_assessments(db_session, orgs):
+    """A scored assessment in each organization, keyed by organization id."""
+    ids = {}
+    for org_id, owner in ((OWN, "dev-user"), (OTHER, "another-user")):
+        assessment = Assessment(organization_id=org_id, owner_uid=owner, title="Completed",
+                                status=AssessmentStatus.COMPLETED, overall_score=82.0, maturity_level=4,
+                                maturity_name="Managed", completed_at=datetime.now(timezone.utc))
+        db_session.add(assessment)
+        db_session.flush()
+        db_session.add(Answer(assessment_id=assessment.id, question_id="dc_01", value="95"))
+        for domain_id in ("telemetry_logging", "identity_visibility"):
+            db_session.add(Score(assessment_id=assessment.id, domain_id=domain_id, domain_name=domain_id,
+                                 score=4.0, weight=25, weighted_score=20.0))
+        ids[org_id] = assessment.id
+    db_session.commit()
+    return ids
+
+
+@pytest.mark.parametrize("method,suffix,field", [
+    ("get", "executive-summary", "executive_summary"),
+    ("get", "roadmap", "roadmap"),
+    ("post", "narratives", "executive_summary"),
+])
+def test_narratives_are_returned_to_the_owner_only(client, scored_assessments, method, suffix, field):
+    own = getattr(client, method)(f"/api/narratives/{scored_assessments[OWN]}/{suffix}")
+    assert own.status_code == 200
+    assert own.json()[field]
+    assert own.json()["original_score"] == 82.0
+
+    other = getattr(client, method)(f"/api/narratives/{scored_assessments[OTHER]}/{suffix}")
+    assert other.status_code == 404
+
+
+def test_narratives_are_built_from_the_stored_answers_and_scores(client, scored_assessments, monkeypatch):
+    seen = {}
+
+    def capture(self, scores, findings, organization_name):
+        seen.update(scores=scores, evidence=" ".join(f.evidence for f in findings))
+        return self._fallback_roadmap(scores, findings)
+
+    monkeypatch.setattr(LLMNarrativeGenerator, "generate_roadmap_narrative", capture)
+    assert client.get(f"/api/narratives/{scored_assessments[OWN]}/roadmap").status_code == 200
+
+    # The context shows percentages; scores are stored on a 0-5 scale.
+    assert [d["score"] for d in seen["scores"].domain_scores] == [80.0, 80.0]
+    # A healthy domain and 95% EDR coverage must not be reported as gaps.
+    assert "domain score is" not in seen["evidence"]
+    assert "EDR coverage" not in seen["evidence"]

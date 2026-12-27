@@ -3717,3 +3717,30 @@ Blocked By:
 Affected Teams:
 * Backend
 * Security
+
+Date: 2026-12-27
+Agent: Claude Code (Opus 5.6)
+Task: Build the backend half of the native Android app plan and fix the narrative routes.
+Changes Made:
+* `app/api/narratives.py`: the executive summary and roadmap routes work (they read a list of objects as dictionaries and lost the signed-in user).
+* `app/db/durable_mirror.py`: AI scams answers, audit dates and the three new tables are mirrored to Firestore.
+* `app/api/v1/request_checks.py`, `app/models/request_check.py`: dated log of suspicious requests; no free text, no edit or delete; a repeated send is stored once.
+* `app/services/questionnaires/framework_checks.py`: the insurance pack's evidence grouped by HIPAA Security Rule and NIST CSF 2.0 requirement.
+* `app/services/alerts.py`, `app/api/v1/alerts.py`, `app/models/alert.py`: phone registration and an hourly run that sends an organization at most one push.
+* `app/connectors/microsoft.py`, `app/schemas/microsoft.py`, `app/api/v1/ai_act.py`: apps in Microsoft 365 that look like AI apps, when the connection may read them.
+Files Modified:
+* The files above, `app/core/config.py` (two optional alert settings), migration `a6c3e9f1b5d2`, tests, `docs/dev/android-api-contract.md`.
+Dependencies:
+* None added.
+Verification:
+* Full backend suite: 2030 passed, 6 skipped. The migration builds the same tables as the models.
+* Not checked: a push to a real phone, Firebase messaging rights of the Cloud Run account, a real Microsoft 365 tenant.
+Business Impact:
+* The app can replace trips to the website, and customers no longer lose typed answers at a restart.
+Next Recommended Task:
+* Create the hourly alerts job, then test one push on a real phone.
+Blocked By:
+* Owner decisions: alerts job, Microsoft permission `Directory.Read.All`, free first system.
+Affected Teams:
+* Backend
+* Mobile

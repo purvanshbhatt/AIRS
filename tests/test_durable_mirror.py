@@ -6,6 +6,8 @@ from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from app.db import durable_mirror as dm
+from app.models.ai_attack_answer import AiAttackAnswer
+from app.models.audit_calendar import AuditCalendarEntry
 from app.models.connector import Connector
 from app.models.organization import Organization
 from app.models.pilot_request import PilotRequest
@@ -171,6 +173,44 @@ def test_inbound_lead_survives_a_restart(client, db_session, mirror, path, body)
     assert dm.restore_from_mirror(db_session).get("pilot_requests") == 1
     restored = db_session.get(PilotRequest, lead_id)
     assert restored.email == "owner@msp.example" and restored.company_name == "Northside IT"
+
+
+def _cold_start(db, *models):
+    """The SQL cache is empty again; the durable copy is untouched."""
+    for model in models:
+        db.query(model).delete()  # a bulk delete does not reach the mirror
+    db.commit()
+    db.expire_all()
+
+
+def test_ai_scam_answers_survive_a_restart(client_with_org, db_session, mirror):
+    url = "/api/ai-attack-readiness/test-org-123"
+    saved = client_with_org.put(url, json={"answers": {"ai_payment_callback": "yes", "ai_code_word": "no"}})
+    assert saved.status_code == 200, saved.text
+
+    _cold_start(db_session, AiAttackAnswer)
+    assert db_session.query(AiAttackAnswer).count() == 0
+
+    assert dm.restore_from_mirror(db_session).get("ai_attack_answers") == 2
+    assert client_with_org.get(url).json() == saved.json()
+
+
+@pytest.mark.parametrize("audit_type", ["external", "internal"])
+def test_audit_dates_survive_a_restart_and_a_deleted_one_stays_deleted(client_with_org, db_session, mirror, audit_type):
+    url = "/api/governance/test-org-123/audit-calendar"
+    body = {"framework": "HIPAA", "audit_date": "2027-03-01T00:00:00Z", "audit_type": audit_type, "notes": "On site"}
+    kept = client_with_org.post(url, json=body)
+    assert kept.status_code == 201, kept.text
+    removed = client_with_org.post(url, json={**body, "framework": "SOC 2"}).json()
+    assert client_with_org.delete(f"{url}/{removed['id']}").status_code == 204
+
+    _cold_start(db_session, AuditCalendarEntry)
+
+    assert dm.restore_from_mirror(db_session).get("audit_calendar") == 1
+    entries = client_with_org.get(url).json()["entries"]
+    assert [e["id"] for e in entries] == [kept.json()["id"]]
+    assert entries[0]["audit_type"] == audit_type
+    assert entries[0]["audit_date"].startswith("2027-03-01") and entries[0]["notes"] == "On site"
 
 
 def test_collections_are_namespaced_per_environment():
