@@ -17,6 +17,7 @@ async def get_monday_morning_actions(
     """
     Returns prioritized Monday Morning actions with score projections.
     """
+    require_org_access(db, user, org_id)
     service = MondayMorningService(db, org_id)
     return service.generate_actions()
 
@@ -31,6 +32,7 @@ async def get_evidence_lineage(
     Returns the lineage of a piece of evidence.
     Connector -> Event -> Evidence Registry -> Verification Rule -> Readiness Driver -> Board Story
     """
+    require_org_access(db, user, org_id)
     ledger_entry = db.query(EvidenceLedger).filter(
         EvidenceLedger.evidence_hash == evidence_hash,
         EvidenceLedger.org_id == org_id

@@ -3693,3 +3693,27 @@ Blocked By:
 Affected Teams:
 * Backend
 * Mobile
+
+Date: 2026-12-27
+Agent: Claude Code (Opus 5.6)
+Task: Add the missing organization ownership checks to the remaining API routes.
+Changes Made:
+* `app/api/agent_audits.py`: one router dependency covers all eight routes; demo organizations keep their sample data.
+* `app/api/pilot_program.py`, `app/api/v1/evidence.py`, `app/api/v1/telemetry_roi.py`: `require_org_access`. ROI without `org_id` uses the caller's own organization.
+* `app/api/v1/connectors.py`: the Wazuh connect form resolves the organization like the other connector routes.
+Files Modified:
+* The files above, `tests/test_audit_fixes.py`, and two fixtures that relied on an organization without an owner (`tests/test_telemetry_roi.py`, `tests/test_wazuh_connect.py`).
+Dependencies:
+* Contains the commit of pull request 22.
+Verification:
+* Fifteen new test cases fail on the old code and pass now. Full backend suite: 1955 passed, 6 skipped.
+* Not checked: a signed-in browser session.
+Business Impact:
+* A customer's data and settings are only reachable by that customer.
+Next Recommended Task:
+* Promote `staging` to production.
+Blocked By:
+* DNS A records for `api.resilai.org` (the production job checks that address over IPv4 before it publishes the site).
+Affected Teams:
+* Backend
+* Security

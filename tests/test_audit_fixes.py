@@ -8,20 +8,26 @@ production.
 """
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi import HTTPException
 
-from app.core.auth import User, verify_firebase_token
+from app.core.auth import User, get_current_user, verify_firebase_token
 from app.core.config import Environment, settings
 from app.core.security.rbac import Role, _roles_for
+from app.main import app
+from app.models.agent_audit import AgentAudit
 from app.models.answer import Answer
 from app.models.api_key import ApiKey
 from app.models.assessment import Assessment, AssessmentStatus
+from app.models.connector import Connector
+from app.models.evidence import EvidenceLedger
 from app.models.organization import Organization
+from app.models.wazuh_config import WazuhConfig
 from app.models.webhook import Webhook
 from app.services.integrations import deliver_webhook, hash_api_key
+from app.services.pilot_program import PILOT_MILESTONES, activate_pilot, get_pilot
 
 OWN = "own-org"
 OTHER = "someone-elses-org"
@@ -66,10 +72,88 @@ def scored_orgs(db_session, orgs):
     ("get", "/api/v1/readiness/actions?org_id={org}"),
     ("get", "/api/v1/readiness/ledger?org_id={org}"),
     ("get", "/api/v1/readiness/timeline?org_id={org}"),
+    ("get", "/api/v1/telemetry/roi-metrics?org_id={org}"),
+    ("get", "/api/v1/evidence/monday-morning?org_id={org}"),
+    ("get", "/api/governance/orgs/{org}/pilot/confidence"),
 ])
 def test_another_users_organization_is_not_found(client, scored_orgs, method, path):
     assert getattr(client, method)(path.format(org=OTHER)).status_code == 404
     assert getattr(client, method)(path.format(org=OWN)).status_code == 200
+
+
+def test_roi_metrics_do_not_fall_back_to_someone_elses_organization(client, db_session):
+    db_session.add(Organization(id=OTHER, name="Other Practice", owner_uid="another-user"))
+    db_session.commit()
+    assert client.get("/api/v1/telemetry/roi-metrics").status_code == 404
+
+
+def test_evidence_lineage_is_only_for_the_owner(client, orgs, db_session):
+    for org_id in (OWN, OTHER):
+        db_session.add(EvidenceLedger(org_id=org_id, evidence_hash=f"hash-{org_id}", source_name="wazuh",
+                                      event_type="alert", raw_payload={}, timestamp=datetime.now(timezone.utc)))
+    db_session.commit()
+    lineage = lambda org: client.get(f"/api/v1/evidence/lineage/hash-{org}?org_id={org}").status_code
+    assert (lineage(OTHER), lineage(OWN)) == (404, 200)
+
+
+def test_pilot_changes_are_only_for_the_owner(client, orgs, monkeypatch):
+    monkeypatch.setattr("app.services.pilot_program._active_pilots", {})
+    milestone = PILOT_MILESTONES[0]["id"]
+    for org_id in (OWN, OTHER):
+        activate_pilot(org_id)
+
+    def answers(org):
+        base = f"/api/governance/orgs/{org}/pilot"
+        return [client.post(f"{base}/milestone/{milestone}").status_code,
+                client.delete(f"{base}/milestone/{milestone}").status_code,
+                client.delete(base).status_code]
+
+    assert answers(OTHER) == [404, 404, 404]
+    assert get_pilot(OTHER)["status"] == "active"
+    assert answers(OWN) == [200, 200, 204]
+
+
+def test_wazuh_settings_of_another_organization_cannot_be_replaced(client, orgs, db_session):
+    db_session.add(WazuhConfig(org_id=OTHER, wazuh_host="siem.example.com", wazuh_port=55000,
+                               wazuh_api_key="their-key", verify_ssl=True))
+    db_session.commit()
+    response = client.post("/api/v1/connectors/wazuh/connect", json={
+        "org_id": OTHER, "manager_host": "attacker.example.com", "port": 55000, "credentials": "replacement-key"})
+
+    assert response.status_code == 404
+    db_session.expire_all()
+    assert db_session.query(WazuhConfig).filter_by(org_id=OTHER).one().wazuh_host == "siem.example.com"
+    assert db_session.query(Connector).filter_by(org_id=OTHER).count() == 0
+
+
+@pytest.mark.parametrize("method,path,own_status", [
+    ("get", "", 200),
+    ("post", "", 200),
+    ("get", "/audit-{org}", 200),
+    ("post", "/audit-{org}/telemetry", 200),
+    ("post", "/audit-{org}/run", 200),
+    ("post", "/audit-{org}/remediate/AGENT-001", 409),
+    ("get", "/audit-{org}/explanation", 200),
+    ("get", "/audit-{org}/report", 200),
+])
+def test_agent_audits_are_only_for_the_owner(client, orgs, db_session, monkeypatch, method, path, own_status):
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: User(uid="dev-user"))
+    now = datetime.now(timezone.utc)
+    for org_id in (OWN, OTHER):
+        # A paid plan, so that the paywall does not answer before the ownership check.
+        org = db_session.get(Organization, org_id)
+        org.subscription_plan, org.subscription_status = "design-partner", "active"
+        db_session.add(AgentAudit(id=f"audit-{org_id}", org_id=org_id, created_by="x", status="CREATED",
+                                  audit_window="48h", source_type="splunk", agent_name="Agent",
+                                  environment="Production", created_at=now, expires_at=now + timedelta(hours=48)))
+    db_session.commit()
+
+    def answer(org):
+        body = {"json": {"events": []} if path.endswith("telemetry") else {}} if method == "post" else {}
+        return getattr(client, method)(f"/api/orgs/{org}/agent-audits{path.format(org=org)}", **body).status_code
+
+    assert (answer(OTHER), answer(OWN)) == (404, own_status)
+    assert db_session.query(AgentAudit).filter_by(org_id=OTHER).count() == 1
 
 
 def test_control_verification_has_no_shared_fallback_tenant(client):
