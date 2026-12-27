@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.frameworks import get_framework_refs
 from app.core.logging import event_logger
 from app.db.database import SessionLocal
-from app.db.durable_mirror import purge_mirror_rows
+from app.db.durable_mirror import erase_mirror_row
 from app.models.api_key import ApiKey
 from app.models.assessment import Assessment, AssessmentStatus
 from app.models.external_finding import ExternalFinding
@@ -163,7 +163,7 @@ class IntegrationService:
 
         row.is_active = False
         self.db.commit()
-        purge_mirror_rows("api_keys", "id", key_id, document_id=key_id)
+        erase_mirror_row("api_keys", key_id)
         return True
 
     def create_webhook(
@@ -226,7 +226,7 @@ class IntegrationService:
             return False
         hook.is_active = False
         self.db.commit()
-        purge_mirror_rows("webhooks", "id", webhook_id, document_id=webhook_id)
+        erase_mirror_row("webhooks", webhook_id)
         return True
 
     def get_webhook_for_owner(self, webhook_id: str) -> Optional[Webhook]:

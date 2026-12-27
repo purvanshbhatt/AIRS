@@ -153,6 +153,23 @@ def test_revoking_reports_an_error_when_the_durable_copy_cannot_be_removed(clien
     assert db_session.query(Webhook).filter_by(is_active=True).count() == 0
 
 
+def test_a_late_write_cannot_bring_back_a_revoked_key_or_deleted_webhook(client_with_org, db_session, mirror):
+    """While a deploy overlaps two instances, the old one can still write a row it loaded as active."""
+    key, hook = _create_key(client_with_org), _create_webhook(client_with_org)
+    stale = {"api_keys": key["id"], "webhooks": hook["id"]}
+    copies = {table: dict(mirror.rows(table)[row_id]) for table, row_id in stale.items()}
+    assert client_with_org.delete(f"/api/api-keys/{key['id']}").status_code == 204
+    assert client_with_org.delete(f"/api/webhooks/{hook['id']}").status_code == 204
+
+    for table, row_id in stale.items():
+        mirror.collection(dm.collection_name(table)).document(row_id).set(copies[table])
+    _restart(db_session)
+
+    assert _key_status(client_with_org, key) == 403
+    assert db_session.query(Webhook).count() == 0
+    assert not mirror.rows("api_keys") and not mirror.rows("webhooks")
+
+
 # ── Organization erasure ─────────────────────────────────────────────
 
 def test_erasing_an_organization_removes_its_keys_and_webhooks_everywhere(client_with_org, db_session, mirror):

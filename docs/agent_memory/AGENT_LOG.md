@@ -3777,13 +3777,13 @@ Task: Keep customer-created API keys and webhooks after a backend restart.
 Changes Made:
 * `app/db/durable_mirror.py`: `api_keys` and `webhooks` are mirrored; `owner_org_id` counts as an organization column for erasure; restore undoes the encryption the mirror itself added, and leaves connector credentials as they were stored.
 * `app/models/webhook.py`, migration `b5d1f7a2c4e8`: the webhook secret is encrypted at rest. Older plain rows stay readable.
-* `app/services/integrations.py`, `app/api/integrations.py`: revoke and delete remove the Firestore copy, and answer 503 when they cannot.
+* `app/services/integrations.py`, `app/api/integrations.py`: revoke and delete remove the Firestore copy and leave an erasure marker, and answer 503 when they cannot. The marker stops a late write from another instance from bringing the row back (review comment on pull request 26).
 Files Modified:
 * The files above, new `tests/test_integrations_durability.py`.
 Dependencies:
 * Migration `b5d1f7a2c4e8` follows `a6c3e9f1b5d2`.
 Verification:
-* Seven of the nine new tests failed before the change; the other two guard erasure and connector credentials. Full backend suite: 2039 passed, 6 skipped. The migration was run on SQLite, and its PostgreSQL statement was generated but not run.
+* Eight of the ten new tests failed before the change; the other two guard erasure and connector credentials. Full backend suite: 2045 passed, 6 skipped. The migration was run on SQLite, and its PostgreSQL statement was generated but not run.
 * Not checked: a real Firestore, staging, production, a signed-in browser session.
 Business Impact:
 * An integration a customer sets up keeps working after a restart, and one they remove stays removed.

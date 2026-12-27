@@ -87,8 +87,9 @@ _registered = False
 _client_factory: Optional[Callable[[], Any]] = None  # injectable for tests
 
 # Erasure markers. A tombstone holds only an identifier and a time; restore
-# skips (and removes) any mirrored row that belongs to a tombstoned
-# organization or connector, so erased data cannot come back after a restart.
+# skips (and removes) any mirrored row that is tombstoned itself or belongs to a
+# tombstoned organization or connector, so erased data cannot come back after a
+# restart.
 TOMBSTONE_TABLE = "tombstones"
 _ORG_COLUMNS = ("org_id", "organization_id", "owner_org_id")
 
@@ -319,7 +320,7 @@ def org_column_for(table: str) -> Optional[str]:
 
 
 def record_tombstone(kind: str, identifier: str) -> None:
-    """Mark an organization (``org``) or connector (``connector``) as erased."""
+    """Mark an organization (``org``), a connector (``connector``) or one mirrored row (``row``) as erased."""
     try:
         client = _purge_client()
         if client is None:
@@ -329,6 +330,16 @@ def record_tombstone(kind: str, identifier: str) -> None:
         )
     except Exception as exc:
         raise MirrorPurgeError(f"Could not record the erasure marker for {kind} {identifier}: {exc}") from exc
+
+
+def erase_mirror_row(table: str, row_id: str) -> None:
+    """Remove one mirrored row for good.
+
+    The marker matters: another instance that loaded the row earlier can still
+    write it back. Raises ``MirrorPurgeError`` when the copy cannot be erased.
+    """
+    record_tombstone("row", row_id)
+    purge_mirror_rows(table, "id", row_id, document_id=row_id)
 
 
 def purge_mirror_rows(table: str, column: str, value: str, *, document_id: Optional[str] = None) -> int:
@@ -355,7 +366,7 @@ def purge_mirror_rows(table: str, column: str, value: str, *, document_id: Optio
 
 
 def _load_tombstones(client: Any) -> Dict[str, set]:
-    found: Dict[str, set] = {"org": set(), "connector": set()}
+    found: Dict[str, set] = {"org": set(), "connector": set(), "row": set()}
     try:
         for doc in client.collection(collection_name(TOMBSTONE_TABLE)).stream():
             data = doc.to_dict() or {}
@@ -367,6 +378,8 @@ def _load_tombstones(client: Any) -> Dict[str, set]:
 
 
 def _is_erased(table: str, data: Dict[str, Any], tombstones: Dict[str, set]) -> bool:
+    if str(data.get("id")) in tombstones["row"]:
+        return True
     for name in _ORG_COLUMNS:
         if data.get(name) and str(data[name]) in tombstones["org"]:
             return True
