@@ -6,11 +6,14 @@ from app.main import app
 from app.models.wazuh_config import WazuhConfig
 from app.models.wazuh_telemetry_cache import WazuhTelemetryCache
 from app.models.connector import Connector
+from app.models.organization import Organization
 from app.core.auth import User
 
 @pytest.fixture
-def mock_auth():
-    # Mock require_auth to return a valid user with an org_id
+def mock_auth(db_session):
+    # Mock require_auth to return a valid user who owns test-org
+    db_session.add(Organization(id="test-org", name="Test Org", owner_uid="test_uid"))
+    db_session.commit()
     user = User(uid="test_uid", email="test@example.com")
     user.org_id = "test-org"
     return user
@@ -41,7 +44,7 @@ def test_wazuh_connect_success(client, mock_auth, mock_wazuh_client, mock_refres
 
     response = client.post("/api/v1/connectors/wazuh/connect", json=payload)
     
-    assert response.status_code != 422, response.text
+    assert response.status_code == 200, response.text
     
     client.app.dependency_overrides.clear()
 

@@ -760,7 +760,7 @@ class TelemetryVerificationService:
         # Get continuous GHI score
         scoring_engine = ContinuousScoringEngine(self._db)
         score_data = scoring_engine.calculate_continuous_score(org_id)
-        ghi = score_data.get("ghi_score", 0.0)
+        ghi = score_data["ghi_score"] or 0.0  # None when there is no score yet
 
         # Fallback to the latest completed assessment overall_score if continuous score is 0.0
         if ghi == 0.0 and latest_assessment:

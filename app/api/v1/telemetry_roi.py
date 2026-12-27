@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
-from app.core.auth import require_auth, User
+from app.core.auth import User, get_user_org_id, require_auth, require_org_access
 from app.services.telemetry import TelemetryVerificationService
 
 router = APIRouter(prefix="/telemetry", tags=["telemetry-roi"])
@@ -32,23 +32,7 @@ async def get_telemetry_roi_metrics(
     user: User = Depends(require_auth),
 ) -> Dict[str, Any]:
     """Calculate and return live telemetry ROI metrics for the organization."""
-    from app.models.organization import Organization
-
-    resolved_org_id = org_id
-    if not resolved_org_id:
-        try:
-            # Fallback to the first organization owned or in the system
-            org = db.query(Organization).first()
-            if org:
-                resolved_org_id = org.id
-        except Exception as exc:
-            logger.error(f"Error resolving default organization for ROI metrics: {exc}")
-
-    if not resolved_org_id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No organization found. Please configure an organization first.",
-        )
+    resolved_org_id = require_org_access(db, user, org_id).id if org_id else get_user_org_id(user, db)
 
     service = TelemetryVerificationService(db)
     try:

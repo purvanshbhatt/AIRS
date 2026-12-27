@@ -13,7 +13,7 @@ Manages the pilot lifecycle:
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.auth import User, require_auth
+from app.core.auth import User, require_auth, require_org_access
 from app.core.demo_guard import require_writable
 from app.db.database import get_db
 from app.services.organization import OrganizationService
@@ -77,6 +77,7 @@ async def cancel_pilot(
     _: None = Depends(require_writable),
 ):
     """Cancel an active pilot program."""
+    require_org_access(db, user, org_id)
     if not deactivate_pilot(org_id):
         raise HTTPException(status_code=404, detail="No active pilot found")
 
@@ -90,6 +91,7 @@ async def mark_milestone_complete(
     _: None = Depends(require_writable),
 ):
     """Mark a pilot milestone as completed."""
+    require_org_access(db, user, org_id)
     pilot = complete_milestone(org_id, milestone_id)
     if not pilot:
         raise HTTPException(status_code=404, detail="Pilot not found or milestone not found")
@@ -105,6 +107,7 @@ async def reset_milestone_status(
     _: None = Depends(require_writable),
 ):
     """Reset a pilot milestone to not_started."""
+    require_org_access(db, user, org_id)
     pilot = reset_milestone(org_id, milestone_id)
     if not pilot:
         raise HTTPException(status_code=404, detail="Pilot not found or milestone not found")
@@ -118,6 +121,7 @@ async def pilot_confidence_breakdown(
     user: User = Depends(require_auth),
 ):
     """Get detailed confidence score breakdown by category."""
+    require_org_access(db, user, org_id)
     breakdown = get_confidence_breakdown(org_id)
     if not breakdown:
         return {"org_id": org_id, "confidence_score": 0, "confidence_grade": "F", "categories": {}, "completed": 0, "total": 0}

@@ -188,7 +188,7 @@ async def connect_wazuh(
     user: User = Depends(require_auth),
     db: Session = Depends(get_db),
 ):
-    org_id = body.org_id
+    org_id = _get_org_id(user, db, body.org_id)
     mgr = ConnectorManager(db, org_id)
 
     try:

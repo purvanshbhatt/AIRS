@@ -32,26 +32,32 @@ class ScoreTimelineResponse(BaseModel):
 
 
 class ContinuousScoreResponse(BaseModel):
-    """Live continuous governance score with full calculation breakdown."""
-    current_score: float = Field(..., description="Current composite governance readiness score")
-    ghi_score: float = Field(..., description="Governance Health Index")
-    ghi_grade: str = Field(..., description="Letter grade (A+, A, B, etc.)")
+    """Live continuous governance score with full calculation breakdown.
+
+    Null score, grade and freshness mean that there is no completed assessment, so no score yet.
+    """
+    current_score: Optional[float] = Field(..., description="Current composite governance readiness score; null when there is no score yet")
+    ghi_score: Optional[float] = Field(..., description="Governance Health Index; null when there is no score yet")
+    ghi_grade: Optional[str] = Field(..., description="Letter grade (A+, A, B, etc.); null when there is no score yet")
     confidence: float = Field(..., description="Data completeness confidence (0.0-1.0)")
-    evidence_freshness: float = Field(..., description="Evidence freshness score")
+    evidence_freshness: Optional[float] = Field(..., description="Evidence freshness score; null when there is no score yet")
     telemetry_bonus: float = Field(..., description="Points added from live telemetry")
     stale_penalty: float = Field(..., description="Points deducted for stale evidence (0-10, floored at static baseline)")
     domain_scores: Dict[str, Any] = Field(default_factory=dict)
     framework_coverage: Dict[str, Any] = Field(default_factory=dict)
-    last_assessment_age_days: int = 0
+    last_assessment_age_days: Optional[int] = 0
     active_connectors: int = 0
     score_components: Dict[str, Any] = Field(default_factory=dict, description="Detailed calculation breakdown")
 
 
 class ScoreDriftResponse(BaseModel):
-    """Score drift detection between consecutive snapshots."""
-    current_score: float
-    previous_score: float
-    delta: float
+    """Score drift detection between consecutive snapshots.
+
+    ``current_score`` and ``delta`` are null when there is no score yet.
+    """
+    current_score: Optional[float]
+    previous_score: Optional[float]
+    delta: Optional[float]
     drift_detected: bool
     drift_severity: Optional[str] = None
     contributing_factors: List[str] = Field(default_factory=list)
