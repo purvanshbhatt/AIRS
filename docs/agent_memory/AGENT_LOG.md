@@ -3745,6 +3745,32 @@ Affected Teams:
 * Backend
 * Mobile
 
+---
+
+Date: 2026-12-27
+Agent: Claude Code (Opus 5.6)
+Task: Stop an unsupported connector type from being stored.
+Changes Made:
+* `app/models/connector.py`: type, auth method and status are checked when set, so create, update and restore are all covered.
+* `app/api/v1/connectors.py`: an update with an unsupported status answers 400 instead of 500.
+Files Modified:
+* The files above, new `tests/test_connector_value_check.py`.
+Dependencies:
+* None added.
+Verification:
+* Four of the five new tests failed before the change; the fifth guards the type filter. Full backend suite: 2035 passed, 5 skipped.
+* Not checked: other tables with enum columns, such as AI assets and governance policies.
+Business Impact:
+* One bad API call can no longer break a customer's connected systems list or stop automatic sync.
+Next Recommended Task:
+* Check the other enum columns for the same problem.
+Blocked By:
+* None
+Affected Teams:
+* Backend
+
+---
+
 Date: 2026-12-27
 Agent: Claude Code (Opus 5.6)
 Task: Keep customer-created API keys and webhooks after a backend restart.

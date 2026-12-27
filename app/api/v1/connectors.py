@@ -390,6 +390,8 @@ async def update_connector(
         return ConnectorResponse.model_validate(connector)
     except ConnectorNotFoundError:
         raise HTTPException(status_code=404, detail="Connector not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.delete(
