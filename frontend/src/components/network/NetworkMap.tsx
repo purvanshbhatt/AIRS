@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Box, Download, Expand, Eye, EyeOff, Globe, List, Loader2, Maximize2, Minimize2, Network, PlugZap, Radio, RefreshCw,
-  Search, ShieldAlert, Waypoints,
+  Box, Download, Expand, Eye, EyeOff, Globe, List, Loader2, Minimize2, Network, PlugZap, Radio, RefreshCw,
+  Orbit, Pause, Play, Search, ShieldAlert, Waypoints,
 } from 'lucide-react';
 import { Button } from '../ui';
 import { useActiveOrgId } from '../../hooks/useActiveOrgId';
@@ -16,9 +16,9 @@ import {
   type NetworkTopologyResponse,
   type NetworkZone,
 } from '../../api';
-import { NetworkScene3D, type SceneHandle } from './map/NetworkScene3D';
+import { NetworkScene3D } from './map/NetworkScene3D';
 import { NetworkList } from './map/NetworkList';
-import { readPreferences, usePreferences } from '../../lib/preferences';
+import { motionReduced, readPreferences, usePreferences } from '../../lib/preferences';
 import { NodeDetailPanel } from './map/NodeDetailPanel';
 import {
   STATUS_DOT_CLASS,
@@ -30,8 +30,6 @@ import {
   ZONE_ORDER,
   describeNode,
   formatRelative,
-  readThemeColors,
-  type ThemeColors,
 } from './map/palette';
 
 type ViewMode = '3d' | 'list';
@@ -65,17 +63,6 @@ class SceneBoundary extends React.Component<{ onFail: () => void; children: Reac
   }
 }
 
-function useThemeColors(): ThemeColors {
-  const [theme, setTheme] = useState<ThemeColors>(() => readThemeColors());
-  useEffect(() => {
-    if (typeof MutationObserver === 'undefined') return;
-    const observer = new MutationObserver(() => setTheme(readThemeColors()));
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
-    return () => observer.disconnect();
-  }, []);
-  return theme;
-}
-
 function useElementSize<T extends HTMLElement>(fallbackHeight: number) {
   // Callback ref: the host div mounts only after loading finishes, so a plain
   // ref + effect would measure nothing. Re-measure whenever the element changes.
@@ -107,7 +94,6 @@ export interface NetworkMapProps {
 export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
   const activeOrgId = useActiveOrgId();
   const orgId = orgIdProp || activeOrgId;
-  const theme = useThemeColors();
   const [{ mapLiveRefresh: liveRefresh }] = usePreferences();
 
   const [data, setData] = useState<NetworkTopologyResponse | null>(null);
@@ -116,6 +102,10 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
   const [refreshTick, setRefreshTick] = useState(0);
 
   const [view, setView] = useState<ViewMode>(initialView);
+  // The 3D scene seen from straight above: the "2D orbital" view.
+  const [topDown, setTopDown] = useState(false);
+  // Slow turn and moving traffic dots; off when the reduce-motion setting is on.
+  const [motion, setMotion] = useState(() => !motionReduced());
   // Set when this browser could not draw the 3D scene; the list stands in.
   const [sceneFailed, setSceneFailed] = useState(false);
   const [showMonitoring, setShowMonitoring] = useState(false);
@@ -129,7 +119,6 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
   const [pointer, setPointer] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [exporting, setExporting] = useState(false);
 
-  const graphRef = useRef<SceneHandle | null>(null);
   const { ref: canvasHostRef, size } = useElementSize<HTMLDivElement>(560);
 
   useEffect(() => {
@@ -256,7 +245,10 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
 
   const switchView = (mode: ViewMode) => {
     // Picking 3D again is a fresh attempt, even after a failure.
-    if (mode === '3d') setSceneFailed(false);
+    if (mode === '3d') {
+      setSceneFailed(false);
+      setTopDown(false);
+    }
     setView(mode);
   };
 
@@ -496,13 +488,26 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
           <div className="inline-flex rounded-lg border border-outline-variant p-0.5" role="group" aria-label="View mode">
             <button
               type="button"
-              onClick={() => switchView('3d')}
-              aria-pressed={view === '3d'}
+              onClick={() => {
+                switchView('3d');
+                setTopDown(true);
+              }}
+              aria-pressed={view === '3d' && topDown}
               className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-bold ${
-                view === '3d' ? 'bg-surface-container-high text-on-surface' : 'text-on-surface-variant'
+                view === '3d' && topDown ? 'bg-surface-container-high text-on-surface' : 'text-on-surface-variant'
               }`}
             >
-              <Box className="h-3.5 w-3.5" /> 3D
+              <Orbit className="h-3.5 w-3.5" /> 2D Orbital
+            </button>
+            <button
+              type="button"
+              onClick={() => switchView('3d')}
+              aria-pressed={view === '3d' && !topDown}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-bold ${
+                view === '3d' && !topDown ? 'bg-surface-container-high text-on-surface' : 'text-on-surface-variant'
+              }`}
+            >
+              <Box className="h-3.5 w-3.5" /> 3D Spatial
             </button>
             <button
               type="button"
@@ -515,9 +520,15 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
               <List className="h-3.5 w-3.5" /> List
             </button>
           </div>
-          {view === '3d' && (
-            <Button variant="outline" size="sm" onClick={() => graphRef.current?.fit()} aria-label="Fit to screen">
-              <Maximize2 className="mr-1 h-3.5 w-3.5" /> Fit
+          {view === '3d' && !motionReduced() && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setMotion((on) => !on)}
+              title="Stop or start the slow turn and the moving traffic dots"
+            >
+              {motion ? <Pause className="mr-1 h-3.5 w-3.5" /> : <Play className="mr-1 h-3.5 w-3.5" />}
+              {motion ? 'Pause orbit' : 'Resume orbit'}
             </Button>
           )}
           <Button
@@ -565,7 +576,9 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
         <div
           ref={canvasHostRef}
           data-testid="network-map-canvas"
-          className={`relative overflow-hidden rounded-2xl border border-outline-variant bg-surface-container-lowest ${
+          className={`relative overflow-hidden rounded-2xl border border-outline-variant ${
+            view === '3d' ? 'bg-[#081425]' : 'bg-surface-container-lowest'
+          } ${
             fullscreen ? 'h-full min-h-0' : view === '3d' ? 'h-[520px] md:h-[680px]' : 'h-[480px] md:h-[600px]'
           }`}
           onMouseMove={(e) => {
@@ -577,13 +590,13 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
           {view === '3d' ? (
             <SceneBoundary onFail={handleSceneFailed}>
               <NetworkScene3D
-                ref={graphRef}
                 nodes={visibleNodes}
                 edges={visibleEdges}
                 width={size.width}
                 height={size.height}
-                theme={theme}
                 selectedId={selectedId}
+                topDown={topDown}
+                animate={motion}
                 onSelect={handleSelect}
                 onHover={setHovered}
                 showMonitoring={monitoringVisible}
@@ -646,11 +659,6 @@ export function NetworkMap({ orgId: orgIdProp }: NetworkMapProps) {
           </div>
           )}
 
-          {view === '3d' && (
-            <p className="pointer-events-none absolute bottom-3 right-3 hidden rounded-md bg-surface-container-low/80 px-2 py-1 text-[10px] text-on-surface-variant md:block">
-              Drag to turn · click the map, then scroll to zoom · click anything to open it
-            </p>
-          )}
           {fullscreen && (
             <button
               type="button"
