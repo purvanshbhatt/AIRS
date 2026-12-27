@@ -49,7 +49,7 @@ async def get_mobile_dashboard(
     # 2. Get active assets count
     assets_count = db.query(AIAsset).filter(
         AIAsset.org_id == org_id,
-        AIAsset.status == "active"
+        AIAsset.is_active.is_(True)
     ).count()
 
     # 3. Get recent critical policy violations (last 24h)

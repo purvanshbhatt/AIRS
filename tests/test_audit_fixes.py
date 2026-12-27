@@ -8,6 +8,7 @@ production.
 """
 import json
 import sys
+from datetime import datetime, timezone
 
 import pytest
 from fastapi import HTTPException
@@ -15,7 +16,9 @@ from fastapi import HTTPException
 from app.core.auth import User, verify_firebase_token
 from app.core.config import Environment, settings
 from app.core.security.rbac import Role, _roles_for
+from app.models.answer import Answer
 from app.models.api_key import ApiKey
+from app.models.assessment import Assessment, AssessmentStatus
 from app.models.organization import Organization
 from app.models.webhook import Webhook
 from app.services.integrations import deliver_webhook, hash_api_key
@@ -28,6 +31,18 @@ OTHER = "someone-elses-org"
 def orgs(db_session):
     db_session.add(Organization(id=OWN, name="Own Practice", owner_uid="dev-user"))
     db_session.add(Organization(id=OTHER, name="Other Practice", owner_uid="another-user"))
+    db_session.commit()
+
+
+@pytest.fixture
+def scored_orgs(db_session, orgs):
+    """Both organizations have a completed assessment, so every route has data to return."""
+    for org_id in (OWN, OTHER):
+        assessment = Assessment(organization_id=org_id, title="Completed", status=AssessmentStatus.COMPLETED,
+                                completed_at=datetime.now(timezone.utc))
+        db_session.add(assessment)
+        db_session.flush()
+        db_session.add(Answer(assessment_id=assessment.id, question_id="dc_01", value="80"))
     db_session.commit()
 
 
@@ -47,10 +62,14 @@ def orgs(db_session):
     ("get", "/api/v1/technology/inventory/{org}"),
     ("get", "/api/v1/technology/lifecycle/{org}"),
     ("get", "/api/v1/technology/exposure/{org}"),
+    ("get", "/api/v1/readiness/drivers?org_id={org}"),
+    ("get", "/api/v1/readiness/actions?org_id={org}"),
+    ("get", "/api/v1/readiness/ledger?org_id={org}"),
+    ("get", "/api/v1/readiness/timeline?org_id={org}"),
 ])
-def test_another_users_organization_is_not_found(client, orgs, method, path):
+def test_another_users_organization_is_not_found(client, scored_orgs, method, path):
     assert getattr(client, method)(path.format(org=OTHER)).status_code == 404
-    assert getattr(client, method)(path.format(org=OWN)).status_code != 404
+    assert getattr(client, method)(path.format(org=OWN)).status_code == 200
 
 
 def test_control_verification_has_no_shared_fallback_tenant(client):

@@ -3,6 +3,11 @@ Date: 2026-12-23
 Status: Branch `fix/stitch-calendar-netmap-ai-threats` pushed (not merged): Stitch loop fixes (tenant leaks, telemetry socket auth), audit calendar day counting, network map rebuilt, AI Scam Readiness check, Logic Firewall on Gemini inputs. Backend 1927 passed; vitest 575 passed; build ok.
 
 ## Recent Actions
+- 2026-12-27 Mobile dashboard, "no score yet" and readiness access (side session; branch `fix/backend-org-access-and-no-score-state` from `staging` at `52ec4b6`):
+  - `GET /api/v1/mobile/dashboard/{org_id}` counts assets by `AIAsset.is_active`; it filtered on a column that does not exist and always failed.
+  - Continuous scoring without a completed assessment: `continuous` and `drift` answer 200 with a null score, grade and freshness; `snapshot` answers 409 and stores nothing. The engine no longer returns a 0 and an "F" for an organization nobody assessed.
+  - The four `/api/v1/readiness/*` routes call `require_org_access`; an organization the caller does not own is 404.
+  - `tests/test_audit_fixes.py` asserts 200 for the owner on every listed route (it accepted a 500 before).
 - 2026-12-23 Stitch loops, audit calendar, network map, AI attack readiness (side session of "ResilAI VC positioning gaps"; branch `fix/stitch-calendar-netmap-ai-threats` from `staging` at `ac682ed`):
   - Read the Google Stitch loops page (signed in by the owner in the app's browser). Fixed: Sentinel `/status`, `/evidence`, `/reports/{id}` and Wazuh legacy routes read other tenants' data; `/ws/telemetry` fell back to the first org and took no token. Tests in `tests/test_tenant_leaks_stitch.py`.
   - Audit calendar: "days until" floored a UTC timedelta, so an audit tomorrow showed "Today"; now calendar days on both sides (`days_until`, `frontend/src/lib/auditCalendar.ts`).

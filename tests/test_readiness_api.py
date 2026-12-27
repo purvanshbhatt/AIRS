@@ -18,7 +18,7 @@ from app.models import Organization
 
 
 def _make_org(db_session) -> str:
-    org = Organization(id=str(uuid.uuid4()), name="API Test Org")
+    org = Organization(id=str(uuid.uuid4()), name="API Test Org", owner_uid="dev-user")
     db_session.add(org)
     db_session.commit()
     db_session.refresh(org)

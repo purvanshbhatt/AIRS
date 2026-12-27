@@ -3669,3 +3669,27 @@ Affected Teams:
 * Backend
 * Frontend
 * Security
+
+Date: 2026-12-27
+Agent: Claude Code (Opus 5.6), side session
+Task: Fix three backend defects found while listing the endpoints a rebuilt Android app can use.
+Changes Made:
+* `app/api/v1/mobile.py`: the dashboard counts active assets by `is_active`.
+* `app/services/continuous_scoring.py`, `app/schemas/score_snapshot.py`, `app/api/v1/continuous_scoring.py`: without a completed assessment the score, grade and freshness are null; a snapshot is refused with 409; drift reports no change. `app/services/telemetry.py` reads the null score as before (ROI figures unchanged).
+* `app/api/v1/readiness.py`: `require_org_access` replaces the existence check on drivers, actions, ledger and timeline.
+Files Modified:
+* The files above, `tests/test_audit_fixes.py`, `tests/test_continuous_scoring.py`, `tests/test_readiness_api.py` (organizations owned by `dev-user`), new `tests/test_mobile_dashboard.py`.
+Dependencies:
+* None.
+Verification:
+* Eight new test cases fail on the old code and pass now (nine with the mobile dashboard case that accepted a 500). Full backend suite: 1926 passed, 6 skipped.
+* Not checked: staging, production, a signed-in browser session.
+Business Impact:
+* A new customer sees "no score yet" instead of an error, and never a score that was not measured.
+Next Recommended Task:
+* Review and merge the pull request into `staging`.
+Blocked By:
+* None
+Affected Teams:
+* Backend
+* Mobile
