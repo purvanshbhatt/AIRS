@@ -13,7 +13,7 @@ Container Registries:
 Deployment & DR Infrastructure:
 - Container Specification: `Dockerfile` (Multi-stage python:3.11-slim, non-root resilai user)
 - GCP Cloud Run Deploy: `scripts/deploy_cloud_run.sh` / `scripts/deploy_cloud_run.ps1`
-- Last API deploys, `MEMORY=1Gi` and at most 1 instance on both services: production 2026-12-12, revision `airs-api-00117-vom`, staging's image promoted without a rebuild (built from `4369cd5`; rollback target `airs-api-00115-tew`); staging 2026-12-20 by CI, commit `a092dc2`, revision `airs-api-staging-00094-ld9`. Last production site deploy: 2026-12-12, commit `4369cd5`, hosting target `marketing`. `boto3` needs more than 512 MiB. Deploy from a clean worktree: `.gcloudignore` does not exclude `.env` or untracked local folders.
+- Last API deploys, `MEMORY=1Gi` and at most 1 instance on both services: production 2026-12-22 by CI, revision `airs-api-00119-won`, staging's image promoted without a rebuild (built from `ec33da8`; rollback target `airs-api-00117-vom`); staging 2026-12-24 by CI (PR #17 merge), commit `378f2ac`, revision `airs-api-staging-00097-5n9`; production still runs the pre-PR #17 code. `api.resilai.org` lacks its four A records at Squarespace DNS (AAAA only), so IPv4-only clients cannot reach it. Last production site deploy: 2026-12-12, commit `4369cd5`, hosting target `marketing`. `boto3` needs more than 512 MiB. Deploy from a clean worktree: `.gcloudignore` does not exclude `.env` or untracked local folders.
 - Image build resolves all requirements together (`pip wheel` without `--no-deps`). `requirements.txt` has no upper bounds, so each build takes the newest releases.
 - AWS App Runner Spec: `aws/apprunner.yaml`
 - AWS ECR Deployment Script: `aws/ecr_deploy.sh`

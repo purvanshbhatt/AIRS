@@ -2,6 +2,7 @@ import json
 import logging
 from typing import Dict, List
 from fastapi import WebSocket
+from starlette.websockets import WebSocketState
 
 logger = logging.getLogger("airs.websocket_manager")
 
@@ -11,7 +12,9 @@ class TelemetryConnectionManager:
         self.active_connections: Dict[str, List[WebSocket]] = {}
 
     async def connect(self, org_id: str, websocket: WebSocket):
-        await websocket.accept()
+        # The endpoint accepts first so it can read the auth message.
+        if websocket.client_state == WebSocketState.CONNECTING:
+            await websocket.accept()
         if org_id not in self.active_connections:
             self.active_connections[org_id] = []
         self.active_connections[org_id].append(websocket)

@@ -12,9 +12,9 @@ Source data:
     These consume ``calculate_readiness_delta()`` deterministically.
   - Ledger / timeline : ``app.models.readiness_ledger.ReadinessLedgerEntry``.
 
-The endpoints are org-scoped via optional org-id query parameters. In
-production these are gated by ``require_auth``; the test harness leaves
-auth optional (AUTH_REQUIRED=false).
+The endpoints are org-scoped: the caller must own ``org_id``
+(``require_org_access``), otherwise the answer is 404, as for an unknown
+organization. The test harness leaves auth optional (AUTH_REQUIRED=false).
 """
 
 from __future__ import annotations
@@ -22,12 +22,12 @@ from __future__ import annotations
 import logging
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.core.auth import User, require_auth
+from app.core.auth import User, require_auth, require_org_access
 from app.db.database import get_db
-from app.models import Organization, ReadinessLedgerEntry
+from app.models import ReadinessLedgerEntry
 from app.schemas.readiness import (
     ExecutiveAction,
     ExecutiveActionsResponse,
@@ -48,18 +48,6 @@ logger = logging.getLogger("airs.api.readiness")
 
 
 router = APIRouter(prefix="/readiness", tags=["readiness"])
-
-
-def _resolve_org(db: Session, org_id: str) -> Organization:
-    """Returns the Organization or raises 404.
-
-    Note: the spec requires 404 for unknown orgs. This method intentionally
-    uses the SQLAlchemy session's transaction visibility.
-    """
-    org = db.query(Organization).filter(Organization.id == org_id).first()
-    if org is None:
-        raise HTTPException(status_code=404, detail=f"Unknown org_id: {org_id}")
-    return org
 
 
 def _placeholder_scoring_inputs(org_id: str) -> dict:
@@ -107,7 +95,7 @@ async def get_readiness_drivers(
     user: User = Depends(require_auth),
     db: Session = Depends(get_db),
 ):
-    _resolve_org(db, org_id)
+    require_org_access(db, user, org_id)
     inputs = _placeholder_scoring_inputs(org_id)
     result = extract_drivers(**inputs)
     return ReadinessDriversResponse(
@@ -129,7 +117,7 @@ async def get_readiness_actions(
     db: Session = Depends(get_db),
     top_n: int = Query(5, ge=1, le=20),
 ):
-    _resolve_org(db, org_id)
+    require_org_access(db, user, org_id)
     inputs = _placeholder_scoring_inputs(org_id)
     items = extract_action_items(**inputs, top_n=top_n)
     return ExecutiveActionsResponse(
@@ -150,7 +138,7 @@ async def get_readiness_ledger(
     db: Session = Depends(get_db),
     limit: int = Query(50, ge=1, le=200),
 ):
-    _resolve_org(db, org_id)
+    require_org_access(db, user, org_id)
     rows: List[ReadinessLedgerEntry] = (
         db.query(ReadinessLedgerEntry)
         .filter(ReadinessLedgerEntry.org_id == org_id)
@@ -177,7 +165,7 @@ async def get_readiness_timeline(
     db: Session = Depends(get_db),
     limit: int = Query(100, ge=1, le=500),
 ):
-    _resolve_org(db, org_id)
+    require_org_access(db, user, org_id)
     rows = (
         db.query(ReadinessLedgerEntry)
         .filter(ReadinessLedgerEntry.org_id == org_id)

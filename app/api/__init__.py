@@ -23,6 +23,7 @@ from app.api import (
     onboarding,
     billing,
     agent_audits,
+    ai_attack_readiness,
 )
 from app.api.v1 import router as v1_router
 from app.api.routes.sentinel import router as sentinel_router
@@ -53,6 +54,9 @@ router.include_router(drift.router, prefix="/governance", tags=["drift"])
 
 # Reliability Risk Index — staging only
 router.include_router(reliability.router, prefix="/governance", tags=["reliability"])
+
+# AI attack readiness check (deterministic checklist, not part of the 0-100 score)
+router.include_router(ai_attack_readiness.router, prefix="/ai-attack-readiness", tags=["ai-attack-readiness"])
 
 # Logic Firewall (deterministic prompt-injection defense)
 router.include_router(logic_firewall.router, prefix="/logic-firewall", tags=["logic-firewall"])

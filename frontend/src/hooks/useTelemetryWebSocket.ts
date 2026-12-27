@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { getApiBaseUrl, GHIResponse } from '../api';
+import { getApiBaseUrl, getAuthToken, GHIResponse } from '../api';
 
 export interface TelemetryData extends GHIResponse {
   wazuh_status: string;
@@ -34,15 +34,17 @@ export function useTelemetryWebSocket(orgId: string) {
       wsUrl = apiBase.replace(/^http/, 'ws') + `/ws/telemetry?org_id=${orgId}`;
     }
 
-    let reconnectTimer: any;
-    
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    let disposed = false;
+
     function connect() {
       console.log(`[WebSocket] Connecting to ${wsUrl}`);
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
-      ws.onopen = () => {
-        console.log('[WebSocket] Telemetry connection established');
+      ws.onopen = async () => {
+        // The server reads the ID token from the first message, never from the URL.
+        ws.send(JSON.stringify({ token: await getAuthToken() }));
         setConnected(true);
       };
 
@@ -62,7 +64,8 @@ export function useTelemetryWebSocket(orgId: string) {
       ws.onclose = (event) => {
         console.log(`[WebSocket] Connection terminated: code=${event.code}`);
         setConnected(false);
-        // Automatic retry loop after 4 seconds
+        // 1008 = not authorized: retrying cannot help.
+        if (disposed || event.code === 1008) return;
         reconnectTimer = setTimeout(() => {
           connect();
         }, 4000);
@@ -77,6 +80,7 @@ export function useTelemetryWebSocket(orgId: string) {
     connect();
 
     return () => {
+      disposed = true;
       if (wsRef.current) {
         wsRef.current.close();
       }

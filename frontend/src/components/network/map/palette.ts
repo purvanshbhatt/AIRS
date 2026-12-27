@@ -94,12 +94,12 @@ export const TIER_LABELS: Record<NetworkTier, string> = {
 
 /** Height of each floor in scene units (y is up). */
 export const TIER_HEIGHT: Record<NetworkTier, number> = {
-  internet: 160,
-  edge: 90,
-  networks: 25,
-  systems: -45,
-  people: -110,
-  tools: -175,
+  internet: 260,
+  edge: 150,
+  networks: 40,
+  systems: -70,
+  people: -180,
+  tools: -290,
 };
 
 export function nodeTier(node: Pick<NetworkTopologyNode, 'type'>): NetworkTier {

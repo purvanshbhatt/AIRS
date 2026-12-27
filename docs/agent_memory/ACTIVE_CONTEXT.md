@@ -1,8 +1,24 @@
 # Active Context
-Date: 2026-12-12
-Status: Daily Backup Snapshot & Remote Backup Branch Synchronization Verified (backup, daily-sync, backup-sync synchronized with staging at cd264ef; workflow & test harness green)
+Date: 2026-12-23
+Status: Branch `fix/stitch-calendar-netmap-ai-threats` pushed (not merged): Stitch loop fixes (tenant leaks, telemetry socket auth), audit calendar day counting, network map rebuilt, AI Scam Readiness check, Logic Firewall on Gemini inputs. Backend 1927 passed; vitest 575 passed; build ok.
 
 ## Recent Actions
+- 2026-12-27 Organization ownership on the remaining routes (branch `fix/org-ownership-checks`, on top of `fix/backend-org-access-and-no-score-state`):
+  - Agent audits (all eight routes, by one router dependency; demo organizations still return sample data), pilot cancel, milestones and confidence, Monday-morning actions, evidence lineage, telemetry ROI and the Wazuh connect form answer 404 for an organization the caller does not own.
+  - Telemetry ROI without `org_id` uses the caller's own first organization.
+  - All 191 HTTP routes that take an organization or assessment were called as another signed-in user on a local test database: none returned or changed the other organization's data.
+- 2026-12-27 Mobile dashboard, "no score yet" and readiness access (side session; branch `fix/backend-org-access-and-no-score-state` from `staging` at `52ec4b6`):
+  - `GET /api/v1/mobile/dashboard/{org_id}` counts assets by `AIAsset.is_active`; it filtered on a column that does not exist and always failed.
+  - Continuous scoring without a completed assessment: `continuous` and `drift` answer 200 with a null score, grade and freshness; `snapshot` answers 409 and stores nothing. The engine no longer returns a 0 and an "F" for an organization nobody assessed.
+  - The four `/api/v1/readiness/*` routes call `require_org_access`; an organization the caller does not own is 404.
+  - `tests/test_audit_fixes.py` asserts 200 for the owner on every listed route (it accepted a 500 before).
+- 2026-12-23 Stitch loops, audit calendar, network map, AI attack readiness (side session of "ResilAI VC positioning gaps"; branch `fix/stitch-calendar-netmap-ai-threats` from `staging` at `ac682ed`):
+  - Read the Google Stitch loops page (signed in by the owner in the app's browser). Fixed: Sentinel `/status`, `/evidence`, `/reports/{id}` and Wazuh legacy routes read other tenants' data; `/ws/telemetry` fell back to the first org and took no token. Tests in `tests/test_tenant_leaks_stitch.py`.
+  - Audit calendar: "days until" floored a UTC timedelta, so an audit tomorrow showed "Today"; now calendar days on both sides (`days_until`, `frontend/src/lib/auditCalendar.ts`).
+  - Network map: one canvas-2D perspective renderer (`map/NetworkScene3D.tsx`) plus a list view (`map/NetworkList.tsx`) used with no canvas, on render errors, on phones and over the node cap. WebGL code deleted.
+  - AI Scam Readiness (`/ai-scam-readiness`): fixed nine-control checklist built from 2025-2026 AI-enabled attacks (deepfake payment fraud, AI phishing, EchoLeak, agent hijacking, ClawHavoc, s1ngularity, PHI in consumer chatbots). Deterministic, not in the 0-100 score. Migration `f4b2c8d1e7a3`.
+  - Logic Firewall `screen_prompt_input` checks connector and user text before four Gemini prompts; a hit means the deterministic fallback and a warning log.
+  - Not fixed (listed in the report): error boundaries leaking stacks, hardcoded Recovery chart, silent mutations, 18 unscoped sidebar links, nonfunctional Ask bars, CI not running vitest, ESLint broken, accessibility and performance items.
 - 2026-12-12 Untrue public claims removed, production redeployed, GCP cost checked, demo video made:
   - Removed: made-up office addresses and a `.com` address in the schedule-config API, "led by security engineers" (About), the 38-of-50 seats fallback (Pricing), case studies and a running AWS standby (`llms.txt`), "ResilAI Inc." (README).
   - CI fails on a failing backend test now; the one known failure (403 vs 404) accepts 404. Backend 1908 passed.

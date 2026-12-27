@@ -7,7 +7,7 @@ from typing import List
 
 from app.db.database import get_db
 from app.core.auth import require_auth, require_org_access
-from app.services.continuous_scoring import ContinuousScoringEngine
+from app.services.continuous_scoring import ContinuousScoringEngine, NoScoreError
 from app.schemas.score_snapshot import (
     ContinuousScoreResponse, 
     ScoreTimelineResponse, 
@@ -25,7 +25,7 @@ async def get_continuous_score(
     db: Session = Depends(get_db),
     user=Depends(require_auth)
 ):
-    """Get the current live continuous governance score."""
+    """Get the current live continuous governance score (null until an assessment is completed)."""
     require_org_access(db, user, org_id)
     engine = ContinuousScoringEngine(db)
     result = engine.calculate_continuous_score(org_id)
@@ -52,14 +52,17 @@ async def take_score_snapshot(
     db: Session = Depends(get_db),
     user=Depends(require_auth)
 ):
-    """Take a manual score snapshot."""
+    """Take a manual score snapshot. 409 when the organization has no score yet."""
     require_org_access(db, user, org_id)
     engine = ContinuousScoringEngine(db)
-    snapshot = engine.take_snapshot(
-        org_id=org_id, 
-        trigger=SnapshotTrigger.manual,
-        triggered_by=user.uid
-    )
+    try:
+        snapshot = engine.take_snapshot(
+            org_id=org_id, 
+            trigger=SnapshotTrigger.manual,
+            triggered_by=user.uid
+        )
+    except NoScoreError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     return snapshot
 
 

@@ -435,7 +435,7 @@ describe('Settings: Preferences tab', () => {
     fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Start page' })).getByRole('radio', { name: /Network Map/ }));
     expect(readPreferences().startPage).toBe('/network');
 
-    fireEvent.click(screen.getByRole('radio', { name: /^2D/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /^List/ }));
     expect(readPreferences().mapView).toBe('2d');
 
     const refresh = screen.getByRole('switch', { name: 'Refresh from connected systems every 45 seconds' });

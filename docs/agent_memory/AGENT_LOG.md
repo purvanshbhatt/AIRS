@@ -3641,3 +3641,79 @@ Affected Teams:
 * Frontend
 * DevOps
 
+Date: 2026-12-23
+Agent: Claude Code (Opus 5.5), side session of "ResilAI VC positioning gaps"
+Task: Read the Google Stitch loops and fix what they found; fix the audit calendar; rebuild the network map simpler but still 3D; research AI-enabled attacks and build the most useful features for small businesses and clinics.
+Changes Made:
+* Tenant isolation: `app/sentinel/evidence/engine.py` (`evidence_for_org`), Sentinel twin, board report and routes scoped by org; Wazuh legacy routes call `require_org_access`; `/ws/telemetry` takes a first-message token and refuses other orgs (1008); frontend sends the token and stops reconnecting on 1008.
+* Audit calendar: `days_until` in `app/services/governance/audit_calendar.py`; `frontend/src/lib/auditCalendar.ts`; `AuditCalendar.tsx` shows forecast errors.
+* Network map: `NetworkScene3D.tsx`, `NetworkList.tsx`, `NetworkMap.tsx` rewired; `Graph2D`, `Graph3D`, `Graph3DLite` and their test deleted; Settings "2D" option is now "List" (stored value unchanged).
+* AI Scam Readiness: `app/services/ai_attack_readiness.py`, `app/api/ai_attack_readiness.py`, `app/models/ai_attack_answer.py`, migration `alembic/versions/f4b2c8d1e7a3_add_ai_attack_answers.py`, `frontend/src/pages/AiAttackReadiness.tsx`, route and sidebar link.
+* Logic Firewall: `screen_prompt_input` in `app/services/logic_firewall.py`, used by `llm_narrative.py`, `forensic_trail.py`, `agent_audits.py`, `smart_annotations.py`.
+Files Modified:
+* See the branch diff against `staging`. Tests: `tests/test_tenant_leaks_stitch.py`, `tests/test_ai_attack_readiness.py`, `tests/test_prompt_injection_screen.py`, `tests/test_governance.py`, `frontend/src/test/audit-calendar-dates.test.ts`, `network-map.test.tsx`, `network-scene-3d.test.ts`, `ai-attack-readiness.test.tsx`, `settings-real-data.test.tsx`.
+Dependencies:
+* None added. `three`, `3d-force-graph`, `react-force-graph-2d`, `@types/three` are now unused but still listed (npm could not fetch on this machine).
+Verification:
+* Backend 1927 passed, 5 skipped. `tsc -b` clean; vitest 575 passed in 36 files; `npm run build` ok. Alembic upgrade from empty to `f4b2c8d1e7a3` ok.
+* Browser (local worktree servers): audit calendar before and after; network map rotate, hover, click, zoom, list view; AI Scam Readiness on the demo org (read-only) and on a real local org (answers saved and reloaded); telemetry socket serves the caller's org and refuses another.
+* Not checked: staging or production, a real Wazuh sync, Gemini with a live key.
+Business Impact:
+* One tenant can no longer read another tenant's Sentinel evidence, board reports or live telemetry.
+* Owners get a plain checklist against the AI scams they actually face, each item tied to a real incident.
+Next Recommended Task:
+* Owner review of the branch, then merge into `staging`. Then the unfixed Stitch items (error boundaries, CI running vitest, ESLint).
+Blocked By:
+* Nothing for the branch. DNS A records for `api.resilai.org` are still the parent session's open item.
+Affected Teams:
+* Backend
+* Frontend
+* Security
+
+Date: 2026-12-27
+Agent: Claude Code (Opus 5.6), side session
+Task: Fix three backend defects found while listing the endpoints a rebuilt Android app can use.
+Changes Made:
+* `app/api/v1/mobile.py`: the dashboard counts active assets by `is_active`.
+* `app/services/continuous_scoring.py`, `app/schemas/score_snapshot.py`, `app/api/v1/continuous_scoring.py`: without a completed assessment the score, grade and freshness are null; a snapshot is refused with 409; drift reports no change. `app/services/telemetry.py` reads the null score as before (ROI figures unchanged).
+* `app/api/v1/readiness.py`: `require_org_access` replaces the existence check on drivers, actions, ledger and timeline.
+Files Modified:
+* The files above, `tests/test_audit_fixes.py`, `tests/test_continuous_scoring.py`, `tests/test_readiness_api.py` (organizations owned by `dev-user`), new `tests/test_mobile_dashboard.py`.
+Dependencies:
+* None.
+Verification:
+* Eight new test cases fail on the old code and pass now (nine with the mobile dashboard case that accepted a 500). Full backend suite: 1926 passed, 6 skipped.
+* Not checked: staging, production, a signed-in browser session.
+Business Impact:
+* A new customer sees "no score yet" instead of an error, and never a score that was not measured.
+Next Recommended Task:
+* Review and merge the pull request into `staging`.
+Blocked By:
+* None
+Affected Teams:
+* Backend
+* Mobile
+
+Date: 2026-12-27
+Agent: Claude Code (Opus 5.6)
+Task: Add the missing organization ownership checks to the remaining API routes.
+Changes Made:
+* `app/api/agent_audits.py`: one router dependency covers all eight routes; demo organizations keep their sample data.
+* `app/api/pilot_program.py`, `app/api/v1/evidence.py`, `app/api/v1/telemetry_roi.py`: `require_org_access`. ROI without `org_id` uses the caller's own organization.
+* `app/api/v1/connectors.py`: the Wazuh connect form resolves the organization like the other connector routes.
+Files Modified:
+* The files above, `tests/test_audit_fixes.py`, and two fixtures that relied on an organization without an owner (`tests/test_telemetry_roi.py`, `tests/test_wazuh_connect.py`).
+Dependencies:
+* Contains the commit of pull request 22.
+Verification:
+* Fifteen new test cases fail on the old code and pass now. Full backend suite: 1955 passed, 6 skipped.
+* Not checked: a signed-in browser session.
+Business Impact:
+* A customer's data and settings are only reachable by that customer.
+Next Recommended Task:
+* Promote `staging` to production.
+Blocked By:
+* DNS A records for `api.resilai.org` (the production job checks that address over IPv4 before it publishes the site).
+Affected Teams:
+* Backend
+* Security

@@ -18,10 +18,14 @@ from app.models.score_snapshot import ScoreSnapshot, SnapshotTrigger
 from app.models.connector import Connector, ConnectorStatus
 from app.models.telemetry_event import TelemetryEvent
 from app.schemas.score_snapshot import ScoreDriftResponse
-from app.services.scoring import calculate_scores
+from app.services.scoring import ScoringError, calculate_scores
 import logging
 
 logger = logging.getLogger("airs.scoring.continuous")
+
+
+class NoScoreError(ScoringError):
+    """Raised when an operation needs a score and the organization has none yet."""
 
 
 class ContinuousScoringEngine:
@@ -189,20 +193,35 @@ class ContinuousScoringEngine:
         return base_confidence
 
     def calculate_continuous_score(self, org_id: str) -> Dict[str, Any]:
-        """Calculate the continuous governance score for an organization."""
+        """Calculate the continuous governance score for an organization.
+
+        Without a completed assessment there is no score: the score, grade and
+        freshness are None, never a zero or an "F" that nobody measured.
+        """
         
         answers = self._get_latest_assessment_answers(org_id)
+        active_connectors = (
+            self.db.query(Connector)
+            .filter(
+                Connector.org_id == org_id,
+                Connector.status == ConnectorStatus.active
+            )
+            .count()
+        )
+
         if not answers:
             return {
-                "overall_score": 0.0,
-                "ghi_score": 0.0,
-                "ghi_grade": "F",
+                "current_score": None,
+                "ghi_score": None,
+                "ghi_grade": None,
                 "domain_scores": {},
                 "framework_coverage": {},
-                "evidence_freshness_score": 0.0,
-                "confidence_score": 0.0,
-                "telemetry_weight": 0.0,
-                "stale_penalty_applied": 0.0,
+                "evidence_freshness": None,
+                "confidence": 0.0,
+                "telemetry_bonus": 0.0,
+                "stale_penalty": 0.0,
+                "last_assessment_age_days": None,
+                "active_connectors": active_connectors,
                 "score_components": {}
             }
             
@@ -245,15 +264,6 @@ class ContinuousScoringEngine:
         for d in base_scores.get("domains", []):
             domain_scores[d["domain_name"]] = d["score"]
 
-        active_connectors = (
-            self.db.query(Connector)
-            .filter(
-                Connector.org_id == org_id,
-                Connector.status == ConnectorStatus.active
-            )
-            .count()
-        )
-
         return {
             "current_score": final_score,
             "ghi_score": final_score,
@@ -274,9 +284,14 @@ class ContinuousScoringEngine:
         }
 
     def take_snapshot(self, org_id: str, trigger: SnapshotTrigger, triggered_by: Optional[str] = None) -> ScoreSnapshot:
-        """Create an immutable point-in-time score record."""
+        """Create an immutable point-in-time score record.
+
+        Raises NoScoreError, and stores nothing, when there is no score yet.
+        """
         score_data = self.calculate_continuous_score(org_id)
-        
+        if score_data["current_score"] is None:
+            raise NoScoreError("No score yet: a completed assessment is needed before a snapshot can be taken.")
+
         snapshot = ScoreSnapshot(
             org_id=org_id,
             snapshot_trigger=trigger,
@@ -318,6 +333,14 @@ class ContinuousScoringEngine:
             .first()
         )
         
+        if current_score is None:
+            return ScoreDriftResponse(
+                current_score=None,
+                previous_score=last_snapshot.overall_score if last_snapshot else None,
+                delta=None,
+                drift_detected=False
+            )
+
         if not last_snapshot:
             return ScoreDriftResponse(
                 current_score=current_score,

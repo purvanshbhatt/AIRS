@@ -153,9 +153,10 @@ const LIVE_API_KEY_SCOPES: Array<{ value: string; label: string }> = [
 const LIVE_WEBHOOK_EVENTS = ['assessment.scored'];
 
 const MAP_VIEW_OPTIONS: Array<{ value: MapViewPreference; label: string; hint: string }> = [
-  { value: 'auto', label: 'Automatic', hint: '3D on wide screens, 2D on phones.' },
+  { value: 'auto', label: 'Automatic', hint: '3D on wide screens, a list on phones.' },
   { value: '3d', label: '3D', hint: 'Always open the 3D map.' },
-  { value: '2d', label: '2D', hint: 'Always open the flat map.' },
+  // Stored as '2d' so earlier saved choices keep working.
+  { value: '2d', label: 'List', hint: 'Always open the plain list of systems.' },
 ];
 
 function sampleApiKeys(): ApiKeyItem[] {

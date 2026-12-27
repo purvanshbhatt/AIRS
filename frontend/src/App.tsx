@@ -61,6 +61,7 @@ import ComplianceDrift from './pages/ComplianceDrift';
 import ReliabilityDashboard from './pages/ReliabilityDashboard';
 import TechnologyIntelligence from './pages/TechnologyIntelligence';
 import AuditCalendar from './pages/AuditCalendar';
+import AiAttackReadinessPage from './pages/AiAttackReadiness';
 import Settings from './pages/Settings';
 
 // Docs pages
@@ -140,6 +141,7 @@ function MainAppRoutes() {
           <Route path="/activity/compliance-drift" element={<ComplianceDrift />} />
           <Route path="/technology/intelligence" element={<TechnologyIntelligence />} />
           <Route path="/audit" element={<AuditCalendar />} />
+          <Route path="/ai-scam-readiness" element={<AiAttackReadinessPage />} />
           <Route path="/agent-audit" element={<AgentAuditPage />} />
           <Route path="/agent-audit/:auditId" element={<AgentAuditDetailPage />} />
           <Route path="/settings" element={<Settings />} />

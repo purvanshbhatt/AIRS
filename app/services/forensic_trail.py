@@ -220,7 +220,17 @@ class ForensicTrailAgent:
         """
         # Always try deterministic fallback first for reliability
         # The LLM path is used to enrich the log correlation narrative
-        if not self.is_available():
+        from app.services.logic_firewall import screen_prompt_input
+
+        # Log lines can be written by an attacker, and the LLM path can call tools:
+        # instruction text in the data means the deterministic trail only.
+        takeover = screen_prompt_input(siem_log_dump, findings)
+        if takeover:
+            logger.warning(
+                "Logic Firewall: instruction text in SIEM data (%s); using the deterministic trail",
+                "; ".join(takeover),
+            )
+        if not self.is_available() or takeover:
             return self._generate_deterministic_trail(
                 siem_log_dump, current_ghi_score, previous_ghi_score,
                 findings, assessment_id, organization_id,

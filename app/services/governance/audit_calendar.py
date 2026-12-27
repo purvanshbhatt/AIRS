@@ -37,6 +37,17 @@ FRAMEWORK_KEYWORDS = {
 }
 
 
+def days_until(audit_date: datetime) -> int:
+    """Whole calendar days from today (UTC) to the audit day; negative once it has passed.
+
+    Subtracting datetimes and taking ``.days`` floors partial days, so an audit
+    tomorrow at 00:00 read as 0 days ("Today") for most of the day before.
+    """
+    if audit_date.tzinfo is not None:
+        audit_date = audit_date.astimezone(timezone.utc)
+    return (audit_date.date() - datetime.now(timezone.utc).date()).days
+
+
 class AuditCalendarService:
     """Service for audit calendar CRUD and forecasting."""
 
@@ -104,12 +115,8 @@ class AuditCalendarService:
 
     def enrich_response(self, entry: AuditCalendarEntry) -> AuditCalendarResponse:
         """Convert model to response with computed fields."""
-        now = datetime.now(timezone.utc)
-        audit_dt = entry.audit_date
-        if audit_dt.tzinfo is None:
-            audit_dt = audit_dt.replace(tzinfo=timezone.utc)
-        days_until = (audit_dt - now).days
-        is_upcoming = 0 <= days_until <= entry.reminder_days_before
+        days_left = days_until(entry.audit_date)
+        is_upcoming = 0 <= days_left <= entry.reminder_days_before
 
         return AuditCalendarResponse(
             id=entry.id,
@@ -119,7 +126,7 @@ class AuditCalendarService:
             audit_type=entry.audit_type.value if isinstance(entry.audit_type, AuditType) else entry.audit_type,
             reminder_days_before=entry.reminder_days_before,
             notes=entry.notes,
-            days_until_audit=max(days_until, 0),
+            days_until_audit=days_left,  # negative = overdue; the UI shows "N days overdue"
             is_upcoming=is_upcoming,
             created_at=entry.created_at,
             updated_at=entry.updated_at,
@@ -130,11 +137,7 @@ class AuditCalendarService:
         Generate pre-audit risk forecast by cross-referencing 
         findings with the audit framework.
         """
-        now = datetime.now(timezone.utc)
-        audit_dt = entry.audit_date
-        if audit_dt.tzinfo is None:
-            audit_dt = audit_dt.replace(tzinfo=timezone.utc)
-        days_until = max((audit_dt - now).days, 0)
+        days_left = max(days_until(entry.audit_date), 0)
 
         # Find keywords for this framework
         keywords = FRAMEWORK_KEYWORDS.get(entry.framework, [entry.framework.lower()])
@@ -164,7 +167,7 @@ class AuditCalendarService:
         audit_readiness_score = max(0, min(100, readiness))
 
         # Determine risk level
-        if critical_high >= 3 or (days_until < 30 and critical_high > 0):
+        if critical_high >= 3 or (days_left < 30 and critical_high > 0):
             risk_level = "critical"
         elif critical_high >= 1 or len(related) >= 5:
             risk_level = "high"
@@ -177,7 +180,7 @@ class AuditCalendarService:
         if risk_level in ("critical", "high"):
             recommendation = (
                 f"⚠️ {critical_high} critical/high findings related to {entry.framework}. "
-                f"Prioritize remediation before audit in {days_until} days."
+                f"Prioritize remediation before audit in {days_left} days."
             )
         elif risk_level == "medium":
             recommendation = (
@@ -194,7 +197,7 @@ class AuditCalendarService:
             audit_id=entry.id,
             framework=entry.framework,
             audit_date=entry.audit_date,
-            days_until_audit=days_until,
+            days_until_audit=days_left,
             related_findings_count=len(related),
             critical_high_count=critical_high,
             risk_level=risk_level,

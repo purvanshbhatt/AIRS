@@ -392,31 +392,41 @@ from fastapi import WebSocket, WebSocketDisconnect
 
 @app.websocket("/ws/telemetry")
 async def websocket_telemetry_endpoint(websocket: WebSocket, org_id: str | None = None):
-    """WebSocket connection that registers clients for real-time, event-driven GHI posture updates."""
+    """Live posture updates for one organization the caller owns.
+
+    The client's first message must be {"token": "<Firebase ID token>"}: browsers
+    cannot set headers on a WebSocket, and a token in the URL would land in access logs.
+    """
+    import asyncio
+    import json
+    from fastapi.security import HTTPAuthorizationCredentials
+    from app.core.auth import require_auth, require_org_access
     from app.core.websocket_manager import telemetry_ws_manager
     from app.db.database import SessionLocal
-    from app.models.organization import Organization
-    import json
 
-    # Resolve active organization
-    db = SessionLocal()
-    resolved_org_id = org_id
+    await websocket.accept()
     try:
-        if not resolved_org_id:
-            org = db.query(Organization).first()
-            if org:
-                resolved_org_id = org.id
-    except Exception as exc:
-        logger.error(f"Error resolving default organization for WebSocket: {exc}")
-    finally:
-        db.close()
-
-    if not resolved_org_id:
-        await websocket.accept()
-        await websocket.send_text(json.dumps({"error": "No organization found"}))
-        await websocket.close()
+        first = await asyncio.wait_for(websocket.receive_text(), timeout=10)
+        message = json.loads(first)
+        token = message.get("token") if isinstance(message, dict) else None
+        creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token) if token else None
+        user = await require_auth(creds)
+        if not org_id:
+            raise ValueError("org_id is required")
+        db = SessionLocal()
+        try:
+            require_org_access(db, user, org_id)
+        finally:
+            db.close()
+    except WebSocketDisconnect:
+        return
+    except Exception:
+        # Same answer for a bad token, a missing org and someone else's org.
+        await websocket.send_text(json.dumps({"error": "Not authorized"}))
+        await websocket.close(code=1008)
         return
 
+    resolved_org_id = org_id
     await telemetry_ws_manager.connect(resolved_org_id, websocket)
 
     # Send the current posture state immediately upon connection

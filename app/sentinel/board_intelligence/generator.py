@@ -47,11 +47,14 @@ OUTPUT FORMAT (JSON ONLY):
 }}
 """
 
-def generate_board_report(db: Session, simulation_id: str) -> dict:
+def generate_board_report(db: Session, simulation_id: str, org_id: str) -> dict:
     """
     Generates an executive report using Gemini Flash based on a SentinelSimulation.
     """
-    simulation = db.query(SentinelSimulation).filter(SentinelSimulation.id == simulation_id).first()
+    simulation = db.query(SentinelSimulation).filter(
+        SentinelSimulation.id == simulation_id,
+        SentinelSimulation.org_id == org_id,
+    ).first()
     if not simulation:
         raise ValueError(f"Simulation {simulation_id} not found.")
         

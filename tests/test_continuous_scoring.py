@@ -6,6 +6,7 @@ from app.models.organization import Organization
 from app.models.assessment import Assessment, AssessmentStatus
 from app.models.answer import Answer
 from app.models.connector import Connector, ConnectorStatus
+from app.models.score_snapshot import ScoreSnapshot
 from app.models.telemetry_event import TelemetryEvent
 from app.services.continuous_scoring import ContinuousScoringEngine
 from unittest.mock import patch
@@ -91,3 +92,51 @@ def test_score_drift_detection(mock_calc, db_session, org, assessment):
     assert drift.drift_detected is True
     assert drift.delta < 0
     assert drift.drift_severity in ["medium", "high", "critical"]
+
+
+@pytest.fixture
+def unscored_org(db_session):
+    """An organization with one active connector and no completed assessment."""
+    org = Organization(name="No Assessment Yet", owner_uid="dev-user")
+    db_session.add(org)
+    db_session.flush()
+    db_session.add(Connector(org_id=org.id, connector_type="github", display_name="GitHub", auth_method="api_key",
+                             status=ConnectorStatus.active, encrypted_credentials="123"))
+    db_session.commit()
+    return org
+
+
+def test_continuous_score_is_null_without_a_completed_assessment(client, unscored_org):
+    response = client.get(f"/api/v1/scoring/continuous/{unscored_org.id}")
+
+    assert response.status_code == 200
+    body = response.json()
+    for field in ("current_score", "ghi_score", "ghi_grade", "evidence_freshness", "last_assessment_age_days"):
+        assert body[field] is None, field
+    assert body["confidence"] == 0.0
+    assert body["domain_scores"] == {}
+    assert body["active_connectors"] == 1
+
+
+def test_snapshot_is_refused_without_a_completed_assessment(client, db_session, unscored_org):
+    response = client.post(f"/api/v1/scoring/snapshot/{unscored_org.id}")
+
+    assert response.status_code == 409
+    assert "completed assessment" in response.text
+    assert db_session.query(ScoreSnapshot).count() == 0
+
+
+def test_drift_reports_no_change_without_a_current_score(client, db_session, unscored_org):
+    url = f"/api/v1/scoring/drift/{unscored_org.id}"
+    no_drift = {"current_score": None, "previous_score": None, "delta": None,
+                "drift_detected": False, "drift_severity": None, "contributing_factors": []}
+
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response.json() == no_drift
+
+    # The assessment behind an older snapshot can be deleted.
+    db_session.add(ScoreSnapshot(org_id=unscored_org.id, snapshot_trigger="manual", overall_score=70.0,
+                                 ghi_score=70.0, ghi_grade="C", domain_scores={}))
+    db_session.commit()
+    assert client.get(url).json() == {**no_drift, "previous_score": 70.0}

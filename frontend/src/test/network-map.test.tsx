@@ -1,51 +1,44 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, waitFor, fireEvent, within } from '@testing-library/react';
-import React from 'react';
 import * as api from '../api';
 import * as useActiveOrgIdHook from '../hooks/useActiveOrgId';
 import { NetworkMap } from '../components/network/NetworkMap';
+import { fitCamera, layoutFloors, projectPoint } from '../components/network/map/NetworkScene3D';
 import { renderWithRouter } from './utils/test-helpers';
 
-// vitest/jsdom cannot drive canvas or WebGL. Replace both graph libraries with a
-// tiny DOM stand-in that exposes the data wiring and fires the same callbacks.
-vi.mock('react-force-graph-2d', () => ({
-  default: React.forwardRef(function FakeGraph2D(props: any, ref: any) {
-    React.useImperativeHandle(ref, () => ({ zoomToFit: vi.fn() }));
-    return (
-      <div data-testid="fake-graph-2d" data-node-count={props.graphData.nodes.length} data-link-count={props.graphData.links.length} data-bg={props.backgroundColor}>
-        {props.graphData.nodes.map((n: any) => (
-          <button key={n.id} type="button" data-testid={`gnode-${n.id}`} onClick={() => props.onNodeClick(n)} onMouseEnter={() => props.onNodeHover?.(n)}>
-            {n.label}
-          </button>
-        ))}
-      </div>
-    );
-  }),
-}));
+/** A 2D canvas context that records calls; `overrides` can make a method throw. */
+function fakeContext(overrides: Record<string, unknown> = {}) {
+  const store: Record<string | symbol, unknown> = { ...overrides };
+  return new Proxy(store, {
+    get(target, prop) {
+      if (!(prop in target)) target[prop] = prop === 'measureText' ? vi.fn(() => ({ width: 10 })) : vi.fn();
+      return target[prop];
+    },
+    set(target, prop, value) {
+      target[prop] = value;
+      return true;
+    },
+  }) as unknown as CanvasRenderingContext2D & Record<string, ReturnType<typeof vi.fn>>;
+}
 
-// 3d-force-graph is imperative: every setter returns the instance. Mirror the
-// node count onto the host element so the test can assert the data wiring.
-vi.mock('3d-force-graph', () => ({
-  default: class FakeForceGraph3D {
-    constructor(host: HTMLElement) {
-      host.setAttribute('data-testid', 'fake-graph-3d');
-      const proxy: any = new Proxy(this, {
-        get(_target, prop) {
-          if (prop === 'graphData') {
-            return (data: any) => {
-              host.setAttribute('data-node-count', String(data.nodes.length));
-              return proxy;
-            };
-          }
-          if (prop === 'renderer') return () => ({ setPixelRatio: vi.fn() });
-          if (prop === '_destructor') return () => undefined;
-          return () => proxy;
-        },
-      });
-      return proxy;
-    }
-  },
-}));
+/** Make this jsdom able (or not) to hand out a 2D canvas. */
+function canvasSupport(ctx: CanvasRenderingContext2D | null) {
+  return vi
+    .spyOn(HTMLCanvasElement.prototype, 'getContext')
+    .mockImplementation(((type: string) => (type === '2d' ? ctx : null)) as never);
+}
+
+/** Where a node lands on the 800 × 560 canvas jsdom gives the map. */
+function screenPos(nodes: api.NetworkTopologyNode[], id: string) {
+  const positions = layoutFloors(nodes);
+  const point = projectPoint(positions.get(id)!, fitCamera(positions.values(), 800, 560), 800, 560);
+  if (!point) throw new Error(`${id} is off screen`);
+  return { clientX: point.sx, clientY: point.sy };
+}
+
+function wideScreen() {
+  Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true, writable: true });
+}
 
 vi.mock('../api');
 vi.mock('../hooks/useActiveOrgId');
@@ -91,15 +84,17 @@ describe('NetworkMap', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.spyOn(useActiveOrgIdHook, 'useActiveOrgId').mockReturnValue('org-net-1');
-    // Phone width: the map opens in 2D. Wide screens open in 3D (tested below).
+    // Phone width: the map opens as a list. Wide screens open in 3D (tested below).
     Object.defineProperty(window, 'innerWidth', { value: 600, configurable: true, writable: true });
+    canvasSupport(null);
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true, writable: true });
   });
 
-  it('fetches the topology for the active org and wires nodes and edges into the graph', async () => {
+  it('fetches the topology for the active org and lists every system on a phone', async () => {
     vi.mocked(api.getNetworkTopology).mockResolvedValue(topology);
     renderWithRouter(<NetworkMap />);
 
@@ -107,51 +102,45 @@ describe('NetworkMap', () => {
     await waitFor(() => expect(screen.getByTestId('network-map')).toBeInTheDocument());
 
     expect(api.getNetworkTopology).toHaveBeenCalledWith('org-net-1');
-    const graph = screen.getByTestId('fake-graph-2d');
-    expect(graph.getAttribute('data-node-count')).toBe('5');
-    expect(graph.getAttribute('data-link-count')).toBe('3');
-    expect(graph.getAttribute('data-bg')).toBeTruthy();
+    const list = screen.getByTestId('network-map-list');
+    expect(within(list).getAllByRole('button')).toHaveLength(5);
+    expect(screen.getByRole('button', { name: /List/ })).toHaveAttribute('aria-pressed', 'true');
+    // Attention first inside a zone group, with the status in words.
+    expect(within(list).getByRole('button', { name: /clinic-ehr-app-server.*Needs attention/ })).toBeInTheDocument();
 
     // Summary strip reads from summary, not from hardcoded numbers.
     expect(screen.getByText('Systems on the map').nextSibling?.textContent).toBe('5');
     expect(screen.getByText('Reachable from the internet').nextSibling?.textContent).toBe('1');
   });
 
-  it('renders a legend and zone/status filter chips from the data', async () => {
+  it('filters by zone and status chips built from the data', async () => {
     vi.mocked(api.getNetworkTopology).mockResolvedValue(topology);
     renderWithRouter(<NetworkMap />);
     await waitFor(() => expect(screen.getByTestId('network-map')).toBeInTheDocument());
-
-    const legend = screen.getByTestId('network-map-legend');
-    expect(within(legend).getByText('Servers')).toBeInTheDocument();
-    expect(within(legend).getByText('Staff computers')).toBeInTheDocument();
-    expect(within(legend).queryByText('Backups')).not.toBeInTheDocument(); // zone absent from data
-    expect(within(legend).getByText('needs attention')).toBeInTheDocument();
+    const rows = () => within(screen.getByTestId('network-map-list')).queryAllByRole('button');
 
     const zoneGroup = screen.getByRole('group', { name: 'Filter by zone' });
+    expect(within(zoneGroup).queryByRole('button', { name: /Backups/ })).not.toBeInTheDocument(); // zone absent from data
     const serversChip = within(zoneGroup).getByRole('button', { name: /Servers/ });
     fireEvent.click(serversChip);
     expect(serversChip).toHaveAttribute('aria-pressed', 'true');
-
-    // Only the server node is left; edges touching hidden nodes drop out.
-    await waitFor(() => expect(screen.getByTestId('fake-graph-2d').getAttribute('data-node-count')).toBe('1'));
-    expect(screen.getByTestId('fake-graph-2d').getAttribute('data-link-count')).toBe('0');
+    await waitFor(() => expect(rows()).toHaveLength(1));
 
     fireEvent.click(serversChip); // back to everything
-    await waitFor(() => expect(screen.getByTestId('fake-graph-2d').getAttribute('data-node-count')).toBe('5'));
+    await waitFor(() => expect(rows()).toHaveLength(5));
 
     const statusGroup = screen.getByRole('group', { name: 'Filter by status' });
     fireEvent.click(within(statusGroup).getByRole('button', { name: /Needs attention/ }));
-    await waitFor(() => expect(screen.getByTestId('fake-graph-2d').getAttribute('data-node-count')).toBe('2'));
+    await waitFor(() => expect(rows()).toHaveLength(2));
   });
 
-  it('opens a plain-English side panel when a node is clicked', async () => {
+  it('opens a plain-English side panel when a system is picked', async () => {
     vi.mocked(api.getNetworkTopology).mockResolvedValue(topology);
     renderWithRouter(<NetworkMap />);
     await waitFor(() => expect(screen.getByTestId('network-map')).toBeInTheDocument());
 
     expect(screen.queryByTestId('network-node-panel')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('gnode-aws:instance:i-1'));
+    fireEvent.click(within(screen.getByTestId('network-map-list')).getByRole('button', { name: /clinic-ehr-app-server/ }));
 
     const panel = await screen.findByTestId('network-node-panel');
     expect(within(panel).getByRole('heading', { name: 'clinic-ehr-app-server' })).toBeInTheDocument();
@@ -172,55 +161,109 @@ describe('NetworkMap', () => {
     await waitFor(() => expect(screen.queryByTestId('network-node-panel')).not.toBeInTheDocument());
   });
 
-  it('shows a hover tooltip with the node description', async () => {
+  it('opens in 3D on a wide screen, drawn on a plain canvas without asking for WebGL', async () => {
+    wideScreen();
+    const ctx = fakeContext();
+    const getContext = canvasSupport(ctx);
     vi.mocked(api.getNetworkTopology).mockResolvedValue(topology);
     renderWithRouter(<NetworkMap />);
     await waitFor(() => expect(screen.getByTestId('network-map')).toBeInTheDocument());
 
-    fireEvent.mouseEnter(screen.getByTestId('gnode-ms:device:d-1'));
+    expect(screen.getByTestId('network-map-scene')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /3D/ })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(ctx.arc).toHaveBeenCalled());
+    expect(getContext.mock.calls.every(([type]) => type === '2d')).toBe(true);
+    expect(screen.queryByTestId('network-map-3d-fallback-note')).not.toBeInTheDocument();
+
+    const legend = screen.getByTestId('network-map-legend');
+    expect(within(legend).getByText('Servers')).toBeInTheDocument();
+    expect(within(legend).queryByText('Backups')).not.toBeInTheDocument();
+    expect(within(legend).getByText('needs attention')).toBeInTheDocument();
+  });
+
+  it('shows a tooltip on hover, opens the panel on click and closes it with Escape', async () => {
+    wideScreen();
+    const ctx = fakeContext();
+    canvasSupport(ctx);
+    vi.mocked(api.getNetworkTopology).mockResolvedValue(topology);
+    renderWithRouter(<NetworkMap />);
+    await waitFor(() => expect(screen.getByTestId('network-map')).toBeInTheDocument());
+    await waitFor(() => expect(ctx.arc).toHaveBeenCalled());
+    const canvas = screen.getByTestId('network-map-scene');
+
+    const desk = screenPos(topology.nodes, 'ms:device:d-1');
+    fireEvent.pointerMove(canvas, desk);
     const tooltip = await screen.findByRole('tooltip');
     expect(within(tooltip).getByText('FRONT-DESK-PC')).toBeInTheDocument();
     expect(within(tooltip).getByText(/Worth a look/)).toBeInTheDocument();
+
+    const server = screenPos(topology.nodes, 'aws:instance:i-1');
+    fireEvent.pointerDown(canvas, { ...server, pointerId: 1 });
+    fireEvent.pointerUp(canvas, { ...server, pointerId: 1 });
+    const panel = await screen.findByTestId('network-node-panel');
+    expect(within(panel).getByRole('heading', { name: 'clinic-ehr-app-server' })).toBeInTheDocument();
+
+    fireEvent.keyDown(canvas, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('network-node-panel')).not.toBeInTheDocument());
   });
 
-  it('opens in 3D on a wide screen even when the browser has no WebGL', async () => {
-    Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true, writable: true });
+  it('lets the page scroll past the map until the map is focused', async () => {
+    wideScreen();
+    canvasSupport(fakeContext());
+    vi.mocked(api.getNetworkTopology).mockResolvedValue(topology);
+    renderWithRouter(<NetworkMap />);
+    await waitFor(() => expect(screen.getByTestId('network-map')).toBeInTheDocument());
+    const canvas = screen.getByTestId('network-map-scene');
+
+    expect(fireEvent.wheel(canvas, { deltaY: 100 })).toBe(true); // not cancelled: the page scrolls
+    canvas.focus();
+    expect(fireEvent.wheel(canvas, { deltaY: 100 })).toBe(false); // focused: the map zooms
+  });
+
+  it('falls back to the list when the browser cannot give a canvas', async () => {
+    wideScreen(); // canvasSupport(null) from beforeEach
     vi.mocked(api.getNetworkTopology).mockResolvedValue(topology);
     renderWithRouter(<NetworkMap />);
     await waitFor(() => expect(screen.getByTestId('network-map')).toBeInTheDocument());
 
-    expect(screen.getByTestId('network-map-3d-lite')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /3D/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByText(/3D needs WebGL/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('network-map-list')).toBeInTheDocument());
+    expect(screen.getByTestId('network-map-3d-fallback-note')).toHaveTextContent(/could not start/);
+    expect(screen.getByRole('button', { name: /List/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('draws 3D on a plain canvas when WebGL is unavailable, and lazy-loads the full scene when it is', async () => {
+  it('falls back to the list instead of crashing when drawing throws', async () => {
+    wideScreen();
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    canvasSupport(fakeContext({ arc: () => { throw new Error('canvas lost'); } }));
     vi.mocked(api.getNetworkTopology).mockResolvedValue(topology);
     renderWithRouter(<NetworkMap />);
     await waitFor(() => expect(screen.getByTestId('network-map')).toBeInTheDocument());
 
-    // No WebGL (jsdom, or Chrome with graphics acceleration off): 3D still
-    // opens, drawn on a plain canvas, instead of bouncing back to 2D.
-    fireEvent.click(screen.getByRole('button', { name: /3D/ }));
-    expect(screen.getByTestId('network-map-3d-lite')).toBeInTheDocument();
-    expect(screen.getByTestId('network-map-3d-lite-note')).toHaveTextContent(/Lightweight 3D view/);
-    expect(screen.queryByTestId('fake-graph-2d')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('network-map-3d-fallback-note')).toBeInTheDocument());
+    expect(within(screen.getByTestId('network-map-list')).getAllByRole('button')).toHaveLength(5);
+    expect(errors).toHaveBeenCalled();
+  });
 
-    // Pretend WebGL exists: the 3D chunk loads via Suspense.
-    const original = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue({}) as any;
-    try {
-      fireEvent.click(screen.getByRole('button', { name: /3D/ }));
-      // The three.js chunk is lazy: give the import room when the whole suite runs in parallel.
-      await waitFor(() => expect(screen.getByTestId('fake-graph-3d')).toBeInTheDocument(), { timeout: 10_000 });
-      expect(screen.getByTestId('fake-graph-3d').getAttribute('data-node-count')).toBe('5');
-      expect(screen.queryByTestId('network-map-3d-lite-note')).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /2D/ }));
-      // The 2D graph is a lazy chunk too.
-      await waitFor(() => expect(screen.getByTestId('fake-graph-2d')).toBeInTheDocument(), { timeout: 10_000 });
-    } finally {
-      HTMLCanvasElement.prototype.getContext = original;
-    }
+  it('keeps a very large network usable: attention first, with a note on what is left out', async () => {
+    wideScreen();
+    canvasSupport(fakeContext());
+    const many: api.NetworkTopologyNode[] = Array.from({ length: 2000 }, (_, i) => ({
+      id: `ws-${i}`, type: 'workstation', label: `PC-${i}`, sublabel: null, status: i === 1999 ? 'attention' : 'healthy',
+      zone: 'workstations', meta: { issues: [], seen_by: [], last_seen: null },
+    }));
+    vi.mocked(api.getNetworkTopology).mockResolvedValue({
+      ...topology, nodes: many, edges: [],
+      summary: { ...topology.summary, node_count: 2000, by_zone: { workstations: 2000 }, by_status: { healthy: 1999, attention: 1 } },
+    });
+    renderWithRouter(<NetworkMap />);
+    await waitFor(() => expect(screen.getByTestId('network-map')).toBeInTheDocument());
+    expect(screen.getByTestId('network-map-scene-note')).toHaveTextContent('Showing 1,500 of 2,000 systems');
+
+    fireEvent.click(screen.getByRole('button', { name: /List/ }));
+    const list = screen.getByTestId('network-map-list');
+    expect(within(list).getAllByRole('button')).toHaveLength(600);
+    expect(within(list).getAllByRole('button')[0]).toHaveTextContent('PC-1999'); // the one needing attention
+    expect(within(list).getByText(/Showing 600 of 2,000 systems/)).toBeInTheDocument();
   });
 
   it('shows the plain-English empty state with a link to connectors when nothing is connected', async () => {
@@ -230,7 +273,7 @@ describe('NetworkMap', () => {
     await waitFor(() => expect(screen.getByTestId('network-map-empty')).toBeInTheDocument());
     expect(screen.getByText('Nothing is connected yet')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Connect a system' })).toHaveAttribute('href', '/connectors');
-    expect(screen.queryByTestId('fake-graph-2d')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('network-map-list')).not.toBeInTheDocument();
   });
 
   it('shows a demo notice when the backend flags the org as demo', async () => {
@@ -290,7 +333,7 @@ describe('NetworkMap', () => {
     expect(within(panel).getByText(/Office to cloud VPN tunnels to this/)).toBeInTheDocument();
 
     // A device shows its way out: segment, network, gateway, internet.
-    fireEvent.click(screen.getByTestId('gnode-aws:instance:i-1'));
+    fireEvent.click(within(screen.getByTestId('network-map-list')).getByRole('button', { name: /clinic-ehr-app-server/ }));
     await waitFor(() =>
       expect(within(screen.getByTestId('network-node-panel')).getByRole('heading', { name: 'clinic-ehr-app-server' })).toBeInTheDocument(),
     );

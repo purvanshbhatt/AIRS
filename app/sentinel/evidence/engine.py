@@ -14,6 +14,19 @@ from app.sentinel.evidence.enums import EvidenceType
 
 logger = logging.getLogger("airs.sentinel.evidence")
 
+
+def evidence_for_org(db: Session, org_id: str):
+    """Evidence query limited to one tenant.
+
+    Evidence has no org column; it belongs to the org of the raw event it came
+    from. Evidence without a raw event belongs to no tenant and is never returned.
+    """
+    return (
+        db.query(TelemetryEvidence)
+        .join(TelemetryEvent, TelemetryEvidence.raw_event_reference == TelemetryEvent.id)
+        .filter(TelemetryEvent.org_id == org_id)
+    )
+
 # Deterministic Rules mapping evidence_type to severity/confidence (framework mapping is dynamic)
 EVIDENCE_RULES = {
     EvidenceType.FAILED_BACKUP_VALIDATION: {"severity": "high", "confidence": 1.0},

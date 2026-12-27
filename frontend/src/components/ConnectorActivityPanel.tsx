@@ -13,7 +13,7 @@ import {
   ChevronRight,
   AlertCircle
 } from 'lucide-react';
-import { getApiBaseUrl } from '../api';
+import { getApiBaseUrl, getAuthToken } from '../api';
 import { Badge, Card, CardHeader, CardTitle, CardContent, Button } from './ui';
 
 interface ConnectorActivityPanelProps {
@@ -70,6 +70,11 @@ export function ConnectorActivityPanel({ orgId, host, port, onClose, onSuccess }
     console.log(`[Connector WebSocket] Connecting to ${wsUrl}`);
     const ws = new WebSocket(wsUrl);
     wsRef.current = ws;
+
+    // The server reads the ID token from the first message, never from the URL.
+    ws.onopen = async () => {
+      ws.send(JSON.stringify({ token: await getAuthToken() }));
+    };
 
     ws.onmessage = (event) => {
       try {

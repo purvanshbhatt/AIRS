@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, require_org_access
 from app.core.entitlements import require_entitlement
 from app.services.billing.entitlements import Entitlement
 from app.db.database import get_db
@@ -27,7 +27,14 @@ from app.schemas.agent_audit import (
 
 logger = logging.getLogger("airs.agent_audits")
 
-router = APIRouter(prefix="/orgs", tags=["Agent Audits"])
+
+def _require_own_org(org_id: str, db: Session = Depends(get_db), user=Depends(get_current_user)) -> None:
+    """Demo organizations return sample data; any other organization must belong to the caller."""
+    if not _is_demo_org(org_id):
+        require_org_access(db, user, org_id)
+
+
+router = APIRouter(prefix="/orgs", tags=["Agent Audits"], dependencies=[Depends(_require_own_org)])
 
 # ── Mock Demo Data (Strictly isolated to Demo tenants) ─────────────────────────
 MOCK_DEMO_AGENT_AUDIT = {
@@ -552,6 +559,12 @@ def get_agent_audit_explanation(
                 except Exception:
                     pass
 
+            from app.services.logic_firewall import screen_prompt_input
+
+            takeover = screen_prompt_input(audit.agent_name, audit.environment, findings_summary)
+            if takeover:
+                logger.warning("Logic Firewall: instruction text in agent audit data (%s); skipping Gemini", "; ".join(takeover))
+                client = None
             if client:
                 prompt = (
                     f"You are the ResilAI Executive Governance Synthesizer. "

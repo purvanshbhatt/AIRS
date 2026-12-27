@@ -27,7 +27,7 @@ def test_telemetry_roi_metrics_endpoint_no_data(client):
 def test_telemetry_roi_metrics_endpoint_with_findings(client, db_session):
     """Test ROI metrics when an assessment exists with findings and provenances."""
     # 1. Create organization
-    org = Organization(name="ROI Org With Findings")
+    org = Organization(name="ROI Org With Findings", owner_uid="dev-user")
     db_session.add(org)
     db_session.commit()
     db_session.refresh(org)
