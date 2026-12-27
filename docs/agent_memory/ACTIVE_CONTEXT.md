@@ -3,6 +3,11 @@ Date: 2026-12-23
 Status: Branch `fix/stitch-calendar-netmap-ai-threats` pushed (not merged): Stitch loop fixes (tenant leaks, telemetry socket auth), audit calendar day counting, network map rebuilt, AI Scam Readiness check, Logic Firewall on Gemini inputs. Backend 1927 passed; vitest 575 passed; build ok.
 
 ## Recent Actions
+- 2026-12-27 API keys and webhooks survive a restart (branch `fix/durable-api-keys-webhooks` from `staging` at `afaf259`):
+  - `api_keys` and `webhooks` are in the durable mirror. Keys are stored as a hash only. The webhook secret is encrypted in SQL (`EncryptedString`, migration `b5d1f7a2c4e8`) and in Firestore, and is restored as the customer typed it.
+  - Revoking a key or deleting a webhook also removes its Firestore copy. If that fails the route answers 503, because a restart would bring the row back.
+  - Organization erasure covers `owner_org_id`, the column `api_keys` uses.
+  - Found, not fixed: `tech_stack_registry`, `roadmap_items`, `governance_policies`, `agent_audits` and `ai_assets` hold customer-typed content and are not restored. `audit_events` is not restored either; the system writes it.
 - 2026-12-27 Backend for the native Android app (branch `fix/narrative-get-routes` from `staging` at `ea0829d`; the app itself is on `feat/android-v1`):
   - Suspicious-request log, live checks per framework (HIPAA Security Rule, NIST CSF 2.0), phone alerts, and AI apps found in Microsoft 365. Contract with real responses: `docs/dev/android-api-contract.md`.
   - AI scams answers and audit dates are mirrored, so a restart no longer loses them.

@@ -6,6 +6,7 @@ from sqlalchemy.dialects.sqlite import CHAR
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from app.db.database import Base
+from app.db.types import EncryptedString
 
 
 class Webhook(Base):
@@ -19,7 +20,7 @@ class Webhook(Base):
     url = Column(String(1024), nullable=False)
     # JSON-encoded list, e.g. ["assessment.scored"]
     event_types = Column(Text, nullable=False, default='["assessment.scored"]')
-    secret = Column(String(255), nullable=True)
+    secret = Column(EncryptedString, nullable=True)
 
     is_active = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
