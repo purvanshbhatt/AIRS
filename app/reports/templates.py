@@ -492,11 +492,14 @@ def _backup_status(snapshot: Dict[str, Any]) -> Dict[str, str]:
         for c in readiness.get(key) or []:
             if _check_matches(c, ["backup"], BACKUP_LABEL_KEYS):
                 return {"state": state, "label": c.get("label") or "", "detail": c.get("detail") or ""}
-    cov = _coverage(snapshot)
-    for a in cov.get("monitored") or []:
-        if "backup" in (a.get("area") or "").lower():
-            return {"state": "pass", "label": "Backup system reporting; no failed backup jobs in the evaluated window.",
-                    "detail": f"Source: {a.get('source') or 'connector'}"}
+    ops = (readiness.get("business_continuity") or {}).get("operational_readiness") or {}
+    area = next((a for a in _coverage(snapshot).get("monitored") or [] if "backup" in (a.get("area") or "").lower()), None)
+    if ops.get("can_recover"):
+        return {"state": "pass", "label": "Backup system reporting; no failed backup jobs in the evaluated window.",
+                "detail": f"Source: {(area or {}).get('source') or 'connector'}"}
+    if area:
+        return {"state": "unknown", "label": f"{NOT_VERIFIED}: the connected backup system has not reported a completed job.",
+                "detail": f"Source: {area.get('source') or 'connector'}"}
     return {"state": "unknown", "label": f"{NOT_VERIFIED}: no backup system is connected.",
             "detail": "Connect the backup appliance or cloud backup so restore readiness can be proven."}
 
@@ -536,7 +539,7 @@ def _build_board_story(snapshot: Dict[str, Any], st) -> List:
          _p("Yes" if bc.get("can_operate_today") else ("No" if status != "unknown" else NOT_VERIFIED), st["cell"]),
          _p("; ".join(bc.get("current_blockers") or []) or "No blockers recorded", st["cell"])],
         [_p("Can we recover from an incident?", st["cell"]),
-         _p("Yes" if bc.get("can_recover") else ("No" if status != "unknown" else NOT_VERIFIED), st["cell"]),
+         _p({True: "Recent backups completed; restore not tested", False: "No"}.get(bc.get("can_recover"), NOT_VERIFIED), st["cell"]),
          _p(_backup_status(snapshot)["label"], st["cell"])],
         [_p("Critical systems verified", st["cell"]),
          _p(", ".join(bc.get("critical_systems_verified") or []) or "None verified", st["cell"]),
@@ -861,17 +864,17 @@ def _business_meaning(snapshot: Dict[str, Any]) -> str:
     if status == "safe_to_open":
         return (f"The practice can open and operate normally today. Every evaluated control passed and {cov}% of the "
                 "defined security areas are watched continuously. "
-                + ("Backups are confirmed, so a ransomware event would be recoverable. " if backup["state"] == "pass"
+                + ("Recent backups completed, but a restore has not been tested. " if backup["state"] == "pass"
                    else "Backup status is not confirmed, so recovery from ransomware is not yet proven. ")
                 + "Keep the current monitoring in place and review the unmonitored areas listed above.")
     if status == "critical_risk":
         return (f"The practice has {len(fails)} issue(s) that could directly expose patient records or stop operations. "
                 "Each one has a named owner and a fix that takes minutes, not days. "
-                + ("Backups are confirmed, so data can be restored if something goes wrong. " if backup["state"] == "pass"
+                + ("Recent backups completed, but a restore has not been tested. " if backup["state"] == "pass"
                    else "Backups are not confirmed, so an incident today could mean real data loss. ")
                 + "Ask the owners listed above to close these items before the end of the week.")
     return (f"The practice can operate today, but {len(findings)} item(s) need attention before they become incidents. "
-            + ("Backups are confirmed. " if backup["state"] == "pass" else "Backup status is not yet confirmed. ")
+            + ("Recent backups completed, but a restore has not been tested. " if backup["state"] == "pass" else "Backup status is not yet confirmed. ")
             + f"{cov}% of defined security areas are monitored; the rest are assumed, not verified. "
             "Assign the owners above and re-check next Monday.")
 

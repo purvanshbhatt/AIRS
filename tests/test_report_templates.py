@@ -124,6 +124,7 @@ def test_board_story_names_no_critical_system_nobody_checked(db_session, client_
     for name in ("Electronic Health Records", "Office Network", "HVAC"):
         assert name not in text, name
     assert "Critical systems verified None verified Assumed (not verified): none" in text
+    assert "Can we recover from an incident? Not yet verified" in text
 
 
 def test_boss_report_is_exactly_one_page(db_session, client_with_org, entitled):

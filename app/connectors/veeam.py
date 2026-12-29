@@ -114,8 +114,8 @@ class VeeamConnector(Connector):
                     for job in jobs:
                         job_id = job.get("id", f"job-{int(time.time())}")
                         job_name = job.get("name", "Unknown Backup Job")
-                        last_result = job.get("lastResult", "Success")
-                        last_run = job.get("lastRun", datetime.now(timezone.utc).isoformat())
+                        last_result = job.get("lastResult") or ""
+                        last_run = job.get("lastRun")
                         is_high_risk = last_result.lower() in ("failed", "error")
 
                         events.append(
@@ -127,12 +127,12 @@ class VeeamConnector(Connector):
                                 payload={
                                     "system_name": job_name,
                                     "job_id": job_id,
-                                    "last_successful_backup": last_run if not is_high_risk else None,
+                                    "last_successful_backup": last_run if last_result.lower() in ("success", "warning") else None,
                                     "backup_type": job.get("type", "Backup"),
                                     "status": last_result,
                                     "description": job.get("description", ""),
                                 },
-                                timestamp=last_run,
+                                timestamp=last_run or datetime.now(timezone.utc).isoformat(),
                             )
                         )
         except Exception as exc:

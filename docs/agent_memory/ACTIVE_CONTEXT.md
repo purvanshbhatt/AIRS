@@ -3,10 +3,15 @@ Date: 2026-12-23
 Status: Branch `fix/stitch-calendar-netmap-ai-threats` pushed (not merged): Stitch loop fixes (tenant leaks, telemetry socket auth), audit calendar day counting, network map rebuilt, AI Scam Readiness check, Logic Firewall on Gemini inputs. Backend 1927 passed; vitest 575 passed; build ok.
 
 ## Recent Actions
+- 2026-12-28 Recovery claim (same branch `fix/unverified-critical-systems`, not pushed):
+  - `can_recover` is now true, false or null. Null means no backup job has reported a result; it used to be true for an organization with nothing connected. The Recovery page, Today page and PDFs say "cannot tell yet" or "Not yet verified".
+  - True only means that recent backup jobs completed. No connector reads restore tests, protection from deletion or recovery time, so "Ransomware Safe", "0 Min / Optimal" and the drawn 7-day history are gone for real organizations.
+  - The Veeam connector no longer records "Success, just now" for a job that reports no result.
+  - Not checked: whether Veeam's `/api/v1/jobs` returns `lastResult` and `lastRun` at all. If it does not, recovery stays "not known" with Veeam connected.
 - 2026-12-28 Critical systems in the readiness report (branch `fix/unverified-critical-systems` from `staging` at `4596c9a`, not pushed):
   - Every organization's report named the same two systems as verified and two as assumed. No connector reports on a named critical system, so the verified list is now empty, and the assumed list holds the systems on record. Only the demo seeder writes such records, so real organizations get two empty lists.
   - The bundled frontend demo sample is unchanged.
-  - Found, not fixed: `can_recover` is true when no backup evidence exists; the Recovery page and the board PDF repeat it. The per-connector "Covers" lists are fixed text and name data the connectors do not read (Microsoft 365 email, Wazuh network logs). `connector_health_pct` is a fixed 95.
+  - Found, not fixed: The per-connector "Covers" lists are fixed text and name data the connectors do not read (Microsoft 365 email, Wazuh network logs). `connector_health_pct` is a fixed 95.
 - 2026-12-27 Backend for the native Android app (branch `fix/narrative-get-routes` from `staging` at `ea0829d`; the app itself is on `feat/android-v1`):
   - Suspicious-request log, live checks per framework (HIPAA Security Rule, NIST CSF 2.0), phone alerts, and AI apps found in Microsoft 365. Contract with real responses: `docs/dev/android-api-contract.md`.
   - AI scams answers and audit dates are mirrored, so a restart no longer loses them.

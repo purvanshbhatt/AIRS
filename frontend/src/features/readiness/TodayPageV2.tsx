@@ -57,7 +57,7 @@ function emptyReport(orgId: string): DailyReadinessReport {
     business_continuity: {
       operational_readiness: {
         can_operate_today: false,
-        can_recover: false,
+        can_recover: null,
         current_blockers: ['No security systems connected'],
         estimated_downtime_minutes: 0,
         critical_systems_verified: [],

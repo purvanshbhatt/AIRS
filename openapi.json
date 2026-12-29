@@ -948,7 +948,14 @@
             "title": "Can Operate Today"
           },
           "can_recover": {
-            "type": "boolean",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Can Recover"
           },
           "current_blockers": {
@@ -980,8 +987,7 @@
         },
         "type": "object",
         "required": [
-          "can_operate_today",
-          "can_recover"
+          "can_operate_today"
         ],
         "title": "OperationalReadiness",
         "description": "Answers core business continuity questions."
