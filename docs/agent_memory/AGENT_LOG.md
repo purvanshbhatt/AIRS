@@ -3768,3 +3768,27 @@ Blocked By:
 * None
 Affected Teams:
 * Backend
+
+---
+
+Date: 2026-12-28
+Agent: Claude Code (Opus 5.6)
+Task: Stop naming critical systems as verified when nothing checked them.
+Changes Made:
+* `app/services/clinic_engine/v2/readiness_engine.py`: the two fixed lists are gone. Verified is empty; assumed lists the organization's critical systems on record.
+Files Modified:
+* The file above, new `tests/test_critical_systems_evidence.py`, one test each in `tests/test_report_templates.py` and `frontend/src/test/readiness-plain-language.test.tsx`.
+Dependencies:
+* None added.
+Verification:
+* The seven new backend tests failed before the change. Full backend suite: 2042 passed, 6 skipped. Frontend tests of the touched pages: 104 passed; type check clean.
+* The Recovery page and the board PDF were looked at with the report of an organization without connectors.
+Business Impact:
+* A customer's report no longer claims a verified system without evidence.
+Next Recommended Task:
+* Make `can_recover` depend on backup evidence, and derive connector coverage from what each connector reads.
+Blocked By:
+* None
+Affected Teams:
+* Backend
+* Frontend

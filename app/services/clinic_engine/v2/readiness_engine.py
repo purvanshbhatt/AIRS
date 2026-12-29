@@ -194,8 +194,9 @@ class ReadinessEngine:
             can_recover=can_recover,
             current_blockers=current_blockers,
             estimated_downtime_minutes=int(max_downtime * 60),
-            critical_systems_verified=["Electronic Health Records (EHR)", "Office Network"], # Mocked
-            critical_systems_assumed=sorted(["Medical Devices", "HVAC"]) # Mocked
+            # No connector reports on a named critical system, so none is verified.
+            critical_systems_verified=[],
+            critical_systems_assumed=sorted(s.system_name for s in context.critical_systems),
         )
         business_continuity = BusinessContinuity(operational_readiness=operational_readiness)
         

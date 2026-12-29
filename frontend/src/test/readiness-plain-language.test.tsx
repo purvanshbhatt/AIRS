@@ -157,6 +157,23 @@ describe('Readiness pages: plain-English verdict for non-technical readers', () 
     });
   });
 
+  it('says no system is confirmed when the report lists none', async () => {
+    const report = createMockDailyReadinessReport();
+    report.business_continuity!.operational_readiness = {
+      ...report.business_continuity!.operational_readiness,
+      critical_systems_verified: [],
+      critical_systems_assumed: [],
+    };
+    vi.mocked(api.getDailyReadinessReport).mockResolvedValue(report);
+
+    renderWithRouter(<RecoveryReadinessPage />);
+
+    expect(await screen.findByText('No connected system has confirmed a restorable copy yet.')).toBeInTheDocument();
+    screen.getByRole('button', { name: /Technical details/i }).click();
+    expect(await screen.findByText('Assumed (not verified)')).toBeInTheDocument();
+    expect(screen.queryByText(/Assumed, not confirmed/)).not.toBeInTheDocument();
+  });
+
   it('derives verdicts deterministically without inventing numbers', () => {
     const healthy = derivePlainVerdict(createMockDailyReadinessReport({ status: 'safe_to_open', failed_checks: [], immediate_actions: [] }));
     expect(healthy.tone).toBe('ready');
