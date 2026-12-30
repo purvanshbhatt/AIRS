@@ -392,7 +392,7 @@ def collapse_duplicate_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 def _findings_table(rows: List[Dict[str, Any]], st, limit: Optional[int] = None,
                     with_owner: bool = True) -> Any:
     if not rows:
-        return _p("No open items. Every evaluated check passed.", st["body"])
+        return _p("No open items found. Only monitored areas are checked.", st["body"])
     rows = collapse_duplicate_rows(rows)
     data = [[_p("Status", st["cellb"]), _p("Item", st["cellb"]), _p("Why it matters", st["cellb"])]]
     widths = [22 * mm, 68 * mm, 84 * mm]
@@ -572,10 +572,8 @@ def _build_board_story(snapshot: Dict[str, Any], st) -> List:
     if cov.get("not_monitored"):
         areas = ", ".join(a["area"] for a in cov["not_monitored"][:4])
         asks.append(f"Approve connecting the unmonitored areas ({areas}) so they can be verified rather than assumed.")
-    if _backup_status(snapshot)["state"] != "pass":
-        asks.append("Require proof of a successful restore test before the next review.")
-    if not asks:
-        asks.append("No new asks. Maintain current monitoring and review again next month.")
+    # Always asked: no connector reports restore tests.
+    asks.append("Require proof of a successful restore test before the next review.")
     for a in asks:
         story.append(_p("- " + a, st["body"]))
     return story

@@ -5,6 +5,7 @@ It used to be yes for every organization without a failed backup check,
 including one with nothing connected.
 """
 import asyncio
+import io
 import os
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
@@ -19,7 +20,7 @@ from app.connectors.veeam import VeeamConnector
 from app.models.connector import Connector
 from app.models.organization import Organization
 from app.reports.readiness_source import build_readiness_report
-from app.reports.templates import _backup_status, _business_meaning
+from app.reports.templates import _backup_status, _business_meaning, render_pdf
 from app.services.clinic_engine.v2.providers.veeam_provider import VeeamProvider
 from app.services.clinic_engine.v2.schema import RawEvent
 
@@ -107,3 +108,12 @@ def test_reports_do_not_turn_a_completed_job_into_a_tested_restore(db_session, b
         assert "Recent backups completed" in text
         assert "restore has not been tested" in text
         assert "would be recoverable" not in text and "can be restored" not in text
+
+
+def test_board_is_asked_for_a_restore_test_after_backups_complete(db_session, backup_connector):
+    pypdf = pytest.importorskip("pypdf")
+    readiness = _report(db_session, [_job("ehr", _iso(3))]).model_dump(mode="json")
+    pdf = render_pdf("board_story", {"organization": {"name": "Recovery Clinic"}, "readiness": readiness,
+                                     "generated_at": readiness["generated_at"], "evidence_hash": "0" * 64})
+    text = " ".join(" ".join(page.extract_text() for page in pypdf.PdfReader(io.BytesIO(pdf)).pages).split())
+    assert "Require proof of a successful restore test" in text

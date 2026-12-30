@@ -3802,6 +3802,7 @@ Changes Made:
 * `can_recover` is true, false or null; null when no backup job reported a result. The count of backup evidence comes from `evaluate_events`.
 * The Veeam connector and provider no longer treat a job without a result as a success.
 * The Recovery page, Today page and PDF reports state only that recent backups completed. The page draws the 7-day bars in the demo only and shows no recovery time when there is no estimate.
+* The PDF reports no longer say that every check passed when none ran, and the board is always asked for proof of a restore test.
 Files Modified:
 * `app/services/clinic_engine/v2/` (contracts, evidence collection, readiness engine, Veeam provider), `app/connectors/veeam.py`, `app/api/clinic/router.py`, `app/core/middleware.py`, `app/reports/` (readiness source, templates), the readiness pages and types in `frontend/src`, `openapi.json`, `docs/dev/android-api-contract.md`, new `tests/test_recovery_claim.py`.
 Dependencies:
