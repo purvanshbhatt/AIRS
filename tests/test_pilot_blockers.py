@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from app.models.organization import Organization
 from app.services import auditor_view
 from app.services.clinic_engine.v2 import coverage_engine
+from app.services.clinic_engine.v2.schema import EvidenceKind
 
 OWN_ORG = "test-org-123"  # provisioned by the client_with_org fixture
 REVOKE = "/api/governance/orgs/{org}/auditor-link"
@@ -65,7 +66,11 @@ def _coverage_with(monkeypatch, db_session, *connector_types):
         "connected_connectors",
         lambda db, org_id: [SimpleNamespace(connector_type=t) for t in connector_types],
     )
-    return coverage_engine.CoverageEngine(db_session).assess_coverage("any-org")
+    return coverage_engine.CoverageEngine(db_session).assess_coverage(
+        "any-org",
+        # Every connector delivers every kind of evidence.
+        {t: [kind.value for kind in EvidenceKind] for t in connector_types},
+    )
 
 
 def test_microsoft_365_alone_is_not_reported_as_covering_email(monkeypatch, db_session):

@@ -14,6 +14,7 @@ os.environ.setdefault("ENV", "local")
 from app.models.connector import Connector
 from app.models.organization import Organization
 from app.reports.readiness_source import build_readiness_report
+from app.reports.templates import _backup_status
 from app.services.clinic_engine.v2.schema import RawEvent
 
 ORG = "org-coverage"
@@ -29,6 +30,7 @@ EVENTS = {
     "microsoft": _event("microsoft.telemetry", {"entra_users": [USER], "intune_devices": [], "defender_alerts": []}),
     "veeam": _event("veeam.backup_job", {"system_name": "ehr", "status": "Failed", "backup_type": "Backup", "last_successful_backup": None}),
     "wazuh": _event("wazuh.agent_status", {"agent_id": "1", "agent_name": "front-desk", "status": "active"}),
+    "wazuh_scan": _event("wazuh.vulnerability", {"agent_id": "1", "cve": "CVE-2026-1", "severity": "High"}),
     "aws": _event("aws.iam.credential_report", {"account_id": "1", "iam_users": [USER]}),
 }
 
@@ -69,9 +71,41 @@ def test_connector_that_delivered_nothing_covers_nothing(db_session):
     assert {c.name: c.coverage for c in report.connectors} == {"Microsoft 365": ["User accounts"], "Security Monitor": []}
 
 
-def test_wazuh_is_not_listed_as_network_monitoring(db_session):
+@pytest.mark.parametrize("connector_type,event,areas", [
+    ("microsoft", "microsoft", ["Users & Identities", "Multi-Factor Authentication"]),  # no device arrived
+    ("wazuh", "wazuh", ["Devices & Endpoints"]),  # no vulnerability scan, and network traffic is never read
+    ("wazuh", "wazuh_scan", ["Vulnerability Scanning"]),
+    ("veeam", "veeam", ["Backup & Recovery"]),
+    ("aws", "aws", ["Cloud Security"]),
+    ("aws_security_hub", "aws", ["Cloud Security"]),
+])
+def test_area_is_monitored_only_by_evidence_that_arrived(db_session, connector_type, event, areas):
+    _connect(db_session, connector_type)
+    coverage = _report(db_session, [EVENTS[event]]).coverage
+    assert [a.area for a in coverage.monitored] == areas
+    assert coverage.coverage_pct == 100 * len(areas) // 12
+
+
+def test_connected_systems_that_delivered_nothing_monitor_nothing(db_session):
+    for connector_type in ("microsoft", "wazuh", "veeam", "aws", "splunk"):
+        _connect(db_session, connector_type)
+    coverage = _report(db_session).coverage
+    assert (coverage.monitored, coverage.coverage_pct) == ([], 0)
+
+
+def test_area_names_the_connector_that_delivered(db_session):
+    _connect(db_session, "microsoft")
     _connect(db_session, "wazuh")
-    assert "Network Security" in [a.area for a in _report(db_session).coverage.not_monitored]
+    monitored = _report(db_session, [EVENTS["wazuh"]]).coverage.monitored
+    assert [(a.area, a.source) for a in monitored] == [("Devices & Endpoints", "Security Monitor")]
+
+
+def test_report_does_not_call_a_silent_backup_system_disconnected(db_session):
+    _connect(db_session, "veeam")
+    status = _backup_status({"readiness": _report(db_session).model_dump(mode="json")})
+    assert status["state"] == "unknown"
+    assert "connected backup system has not reported a completed job" in status["label"]
+    assert status["detail"] == "Source: Backup System"
 
 
 @pytest.mark.parametrize("health,hours,confidence", [

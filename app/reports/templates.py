@@ -497,9 +497,10 @@ def _backup_status(snapshot: Dict[str, Any]) -> Dict[str, str]:
     if ops.get("can_recover"):
         return {"state": "pass", "label": "Backup system reporting; no failed backup jobs in the evaluated window.",
                 "detail": f"Source: {(area or {}).get('source') or 'connector'}"}
-    if area:
+    connected = next((c for c in readiness.get("connectors") or [] if "backup" in (c.get("name") or "").lower()), None)
+    if connected:
         return {"state": "unknown", "label": f"{NOT_VERIFIED}: the connected backup system has not reported a completed job.",
-                "detail": f"Source: {area.get('source') or 'connector'}"}
+                "detail": f"Source: {connected['name']}"}
     return {"state": "unknown", "label": f"{NOT_VERIFIED}: no backup system is connected.",
             "detail": "Connect the backup appliance or cloud backup so restore readiness can be proven."}
 

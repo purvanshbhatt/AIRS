@@ -3848,3 +3848,31 @@ Blocked By:
 * None
 Affected Teams:
 * Backend
+
+---
+
+Date: 2026-12-30
+Agent: Claude Code (Opus 5.6)
+Task: Base the "Monitored" area list on delivered evidence.
+Changes Made:
+* An area is monitored only when a connector that can cover it delivered the evidence it needs. It used to go by the type of the connected system.
+* `CoverageEngine.assess_coverage` requires `evidence_seen`.
+* PDF reports find a connected backup system in the connector list, so one that sent nothing is not called disconnected. The technology pages say "No data received".
+Files Modified:
+* `app/services/clinic_engine/v2/coverage_engine.py`, `app/services/clinic_engine/v2/readiness_engine.py`, `app/reports/templates.py`, `frontend/src/components/technology/DomainLiveView.tsx`, `frontend/src/test/domain-pages-live.test.tsx`, `tests/test_connector_coverage_evidence.py`, `tests/test_connected_connectors.py`, `tests/test_pilot_blockers.py`.
+Dependencies:
+* None added.
+Verification:
+* Five new tests failed before the change. Full backend suite: 2079 passed, 6 skipped. Full frontend suite: 579 passed; type check clean.
+* Two existing test files now pass evidence to the coverage engine; what they assert is unchanged. One page test expects the new wording.
+* The text of the HIPAA and insurance PDFs was read for an organization with silent connectors.
+* Not checked: a signed-in real organization, the technology pages in a browser.
+Business Impact:
+* Auditors and insurers no longer see an area as monitored when the connected system sent nothing.
+Next Recommended Task:
+* Decide what the reports say about multi-factor authentication: no check looks at it, yet it shows as "Monitored; no failing check" even when an account has it off.
+Blocked By:
+* None
+Affected Teams:
+* Backend
+* Frontend

@@ -22,7 +22,7 @@ from app.services.clinic_engine.v2.schema import ClinicMoment, EvidenceKind, Ver
 from app.services.clinic_engine.v2.risk_engine import BusinessRiskEngine
 from app.services.clinic_engine.v2.action_engine import ActionEngine
 from app.services.clinic_engine.v2.trust_engine import TrustEngine
-from app.services.clinic_engine.v2.coverage_engine import CoverageEngine
+from app.services.clinic_engine.v2.coverage_engine import CoverageEngine, delivered_kinds
 from app.services.clinic_engine.v2.explainability_engine import ExplainabilityEngine
 
 COVERAGE_LABELS = {
@@ -77,7 +77,7 @@ class ReadinessEngine:
             verifications[m.id] = self.trust_engine.build_verification_context(m, org_id)
             
         # 5. Coverage and Connectors
-        coverage = self.coverage_engine.assess_coverage(org_id)
+        coverage = self.coverage_engine.assess_coverage(org_id, evidence_seen)
         # Note: TrustEngine could also expose connector health, or CoverageEngine
         # For this prototype, we'll build a simplified view
         
@@ -248,9 +248,7 @@ class ReadinessEngine:
                 else:
                     last_sync_desc = f"{int(seconds/3600)} hours ago"
 
-            # The AWS connector is registered under either name; its evidence uses one.
-            source = "aws_security_hub" if c.connector_type == "aws" else c.connector_type
-            kinds = evidence_seen.get(source, [])
+            kinds = delivered_kinds(c.connector_type, evidence_seen)
 
             connectors_readiness.append(ConnectorReadiness(
                 name=conn_name,
@@ -331,7 +329,7 @@ class ReadinessEngine:
             warnings=warnings,
             unknowns=unknowns,
             immediate_actions=immediate_actions,
-            coverage=self.coverage_engine.assess_coverage(org_id),
+            coverage=coverage,
             connectors=connectors_readiness,
             verification=overall_verification,
             audit_snapshot_id=str(uuid.uuid4()),

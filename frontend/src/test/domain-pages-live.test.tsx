@@ -143,7 +143,7 @@ describe('Technology area pages: a real organisation never sees sample figures',
     expectNoSampleContent();
   });
 
-  it('Identity page shows only identity checks and says which areas are not connected', async () => {
+  it('Identity page shows only identity checks and says which areas sent no data', async () => {
     mockOrg(false);
     vi.mocked(api.getDailyReadinessReport).mockResolvedValue(
       liveReport({
@@ -166,7 +166,7 @@ describe('Technology area pages: a real organisation never sees sample figures',
     expect(screen.queryByTestId('domain-failed')).not.toBeInTheDocument();
     expect(screen.queryByText(/EBS default encryption/)).not.toBeInTheDocument();
     expect(screen.getByText(/Connected through Microsoft 365/)).toBeInTheDocument();
-    expect(screen.getByText('Not connected')).toBeInTheDocument();
+    expect(screen.getByText('No data received')).toBeInTheDocument();
     expectNoSampleContent();
   });
 
