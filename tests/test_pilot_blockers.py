@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from app.models.organization import Organization
 from app.services import auditor_view
 from app.services.clinic_engine.v2 import coverage_engine
+from app.services.clinic_engine.v2.schema import EvidenceKind
 
 OWN_ORG = "test-org-123"  # provisioned by the client_with_org fixture
 REVOKE = "/api/governance/orgs/{org}/auditor-link"
@@ -65,7 +66,11 @@ def _coverage_with(monkeypatch, db_session, *connector_types):
         "connected_connectors",
         lambda db, org_id: [SimpleNamespace(connector_type=t) for t in connector_types],
     )
-    return coverage_engine.CoverageEngine(db_session).assess_coverage("any-org")
+    return coverage_engine.CoverageEngine(db_session).assess_coverage(
+        "any-org",
+        # Every connector delivers every kind of evidence.
+        {t: [kind.value for kind in EvidenceKind] for t in connector_types},
+    )
 
 
 def test_microsoft_365_alone_is_not_reported_as_covering_email(monkeypatch, db_session):
@@ -76,7 +81,9 @@ def test_microsoft_365_alone_is_not_reported_as_covering_email(monkeypatch, db_s
     assert "Email Security" in not_monitored
     assert "Email Security" not in monitored
     # What Microsoft 365 really feeds is still counted.
-    assert {"Users & Identities", "Multi-Factor Authentication", "Devices & Endpoints"} <= monitored
+    assert {"Users & Identities", "Devices & Endpoints"} <= monitored
+    # It also sends each account's MFA state, but no check looks at it.
+    assert "Multi-Factor Authentication" in not_monitored
 
 
 def test_no_existing_connector_claims_email_coverage(monkeypatch, db_session):

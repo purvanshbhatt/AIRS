@@ -1,25 +1,35 @@
+from typing import Dict, List
+
 from sqlalchemy.orm import Session
 from app.models.connector import Connector, ConnectorStatus
 from app.services.clinic_engine.v2.contracts import CoverageReport, CoverageArea
+from app.services.clinic_engine.v2.schema import EvidenceKind
 
-# Define ALL possible security areas a clinic might need monitored
+# Define ALL possible security areas a clinic might need monitored: the
+# connectors that can cover each one, and the evidence that proves they do
+# (None: any evidence from that connector).
 ALL_COVERAGE_AREAS = [
-    ("Users & Identities", ["microsoft", "okta", "google_workspace"]),
+    ("Users & Identities", ["microsoft", "okta", "google_workspace"], EvidenceKind.USER_ACCOUNT_STATUS),
     # No capability produces an email check yet, so no connector counts as
     # covering this area. Listing Microsoft 365 here made reports say email
     # security was "Monitored" when nothing looked at it.
-    ("Email Security", ["email_security_gateway"]),  # Future
-    ("Multi-Factor Authentication", ["microsoft", "okta"]),
-    ("Devices & Endpoints", ["microsoft", "wazuh", "crowdstrike"]),
-    ("Backup & Recovery", ["veeam", "datto"]),
-    ("Firewall", ["firewall"]),  # Future
-    ("Medical Devices", ["medical_device_monitor"]),  # Future
-    ("Network Security", ["wazuh", "firewall"]),
-    ("Vulnerability Scanning", ["wazuh", "qualys"]),
+    ("Email Security", ["email_security_gateway"], None),  # Future
+    # Same for MFA: Microsoft 365 sends each account's MFA state, but no
+    # capability looks at it. Add "microsoft" here together with that check.
+    ("Multi-Factor Authentication", [], None),
+    ("Devices & Endpoints", ["microsoft", "wazuh", "crowdstrike"], EvidenceKind.DEVICE_SECURITY_STATUS),
+    ("Backup & Recovery", ["veeam", "datto"], EvidenceKind.BACKUP_STATUS),
+    ("Firewall", ["firewall"], None),  # Future
+    ("Medical Devices", ["medical_device_monitor"], None),  # Future
+    # Wazuh reports devices, vulnerabilities and alerts, not network traffic.
+    ("Network Security", ["firewall"], None),  # Future
+    # shortcut: a scan that finds nothing sends nothing, so it reads as not
+    # monitored; change this when the connector reports that a scan ran.
+    ("Vulnerability Scanning", ["wazuh", "qualys"], EvidenceKind.VULNERABILITY_SCAN),
     # The AWS connector is registered under either "aws" or "aws_security_hub".
-    ("Cloud Security", ["aws_security_hub", "aws", "azure_security_center", "gcp_scc"]),
-    ("Security Analytics", ["splunk"]),
-    ("Local Backups", ["local_backup_monitor"]),  # Future
+    ("Cloud Security", ["aws_security_hub", "aws", "azure_security_center", "gcp_scc"], None),
+    ("Security Analytics", ["splunk"], None),
+    ("Local Backups", ["local_backup_monitor"], None),  # Future
 ]
 
 SOURCE_MAPPING = {
@@ -34,6 +44,14 @@ SOURCE_MAPPING = {
     "crowdstrike": "CrowdStrike",
     "datto": "Datto Backup"
 }
+
+def delivered_kinds(connector_type: str, evidence_seen: Dict[str, List[str]]) -> List[str]:
+    """The kinds of evidence this connector delivered.
+
+    The AWS connector is registered under either name; its evidence uses one.
+    """
+    return evidence_seen.get("aws_security_hub" if connector_type == "aws" else connector_type, [])
+
 
 def connected_connectors(db: Session, org_id: str) -> list:
     """Connectors that are delivering data for this organization.
@@ -62,12 +80,14 @@ class CoverageEngine:
     def __init__(self, db: Session):
         self.db = db
     
-    def assess_coverage(self, org_id: str) -> CoverageReport:
+    def assess_coverage(self, org_id: str, evidence_seen: Dict[str, List[str]]) -> CoverageReport:
         """
         Determine what we monitor and what we don't for this org.
         
         Args:
             org_id: The organization ID to assess coverage for.
+            evidence_seen: The kinds of evidence each connector delivered. A
+                connector that delivered nothing monitors nothing.
             
         Returns:
             CoverageReport detailing monitored and unmonitored security areas.
@@ -79,10 +99,11 @@ class CoverageEngine:
         monitored = []
         not_monitored = []
         
-        for area_name, required_types in ALL_COVERAGE_AREAS:
+        for area_name, required_types, needed in ALL_COVERAGE_AREAS:
             matched_type = None
             for req_type in required_types:
-                if req_type in active_types:
+                kinds = delivered_kinds(req_type, evidence_seen) if req_type in active_types else []
+                if kinds and (needed is None or needed.value in kinds):
                     matched_type = req_type
                     break
             

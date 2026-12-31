@@ -41,6 +41,17 @@ class TrustEngine:
         self.db = db
         self._connector_cache = {}
     
+    def connector_confidence(self, connector: Connector) -> int:
+        """Confidence in one connector's data: -20 when it is not healthy, -5 per
+        hour since its last sync (at most -30), 0 when it has never synced."""
+        if not connector.last_sync_at:
+            return 0
+        last_sync = connector.last_sync_at
+        if last_sync.tzinfo is None:
+            last_sync = last_sync.replace(tzinfo=timezone.utc)
+        hours_since = (datetime.now(timezone.utc) - last_sync).total_seconds() / 3600.0
+        return 100 - (0 if connector.health_status == "healthy" else 20) - min(int(hours_since * 5), 30)
+
     def build_verification_context(self, moment: ClinicMoment, org_id: str) -> VerificationContext:
         """Build verification metadata for a single moment.
         
@@ -102,21 +113,17 @@ class TrustEngine:
             last_sync = connector.last_sync_at
             connector_health = connector.health_status or "unknown"
             
-            if connector_health != "healthy":
-                confidence -= 20
-                
             if last_sync:
+                confidence = self.connector_confidence(connector)
                 if last_sync.tzinfo is None:
                     last_sync = last_sync.replace(tzinfo=timezone.utc)
                 hours_since = (datetime.now(timezone.utc) - last_sync).total_seconds() / 3600.0
-                penalty = int(hours_since * 5)
-                penalty = min(penalty, 30) # max -30
-                confidence -= penalty
-                
                 if hours_since < 2:
                     verification_status = "verified"
                 else:
                     verification_status = "stale"
+            elif connector_health != "healthy":
+                confidence -= 20
             
         # Floor at 10
         confidence = max(confidence, 10)

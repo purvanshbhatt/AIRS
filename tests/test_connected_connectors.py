@@ -38,7 +38,7 @@ def _connector(db, connector_type="aws", status="active", last_sync_at=NOW, heal
 
 
 def _cloud_area(db):
-    report = CoverageEngine(db).assess_coverage(ORG)
+    report = CoverageEngine(db).assess_coverage(ORG, {"aws_security_hub": ["security_alert"]})
     return next((a for a in report.monitored if a.area == "Cloud Security"), None)
 
 

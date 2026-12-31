@@ -91,7 +91,7 @@ def build_readiness_report(db: Session, org_id: str, demo: Optional[bool] = None
         logger.warning("Evidence evaluation failed for org %s: %s", org_id, exc)
         moments = []
 
-    report = ReadinessEngine(db).evaluate(org_id, moments, backup_items=evidence_stats["backup_items"])
+    report = ReadinessEngine(db).evaluate(org_id, moments, evidence_seen=evidence_stats["evidence_seen"])
     try:
         report.value = MetricsEngine(db).get_summary(org_id, days=30)
     except Exception as exc:
