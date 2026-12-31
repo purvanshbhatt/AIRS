@@ -40,8 +40,12 @@ class ReadinessEngine:
         self.coverage_engine = CoverageEngine(db)
         self.explainability_engine = ExplainabilityEngine()
 
-    def evaluate(self, org_id: str, moments: List[ClinicMoment]) -> DailyReadinessReport:
-        """The main product method. Produces the morning readiness check."""
+    def evaluate(self, org_id: str, moments: List[ClinicMoment], backup_items: int = 0) -> DailyReadinessReport:
+        """The main product method. Produces the morning readiness check.
+
+        ``backup_items`` is how many backup jobs reported a result. Without any,
+        whether the organization can recover is not known.
+        """
         # 1. Build clinic context (Layer 1)
         context = self.risk_engine.build_clinic_context(org_id)
         
@@ -176,7 +180,10 @@ class ReadinessEngine:
                     break
 
         can_operate = overall_status == ReadinessStatus.safe_to_open
-        can_recover = not any(c.label.lower().find("backup") != -1 for c in failed_checks)
+        if any("backup" in c.label.lower() for c in failed_checks):
+            can_recover = False
+        else:
+            can_recover = True if backup_items else None
 
         # Ensure deterministic ordering for frontend arrays
         failed_checks.sort(key=lambda x: x.label)
@@ -194,8 +201,9 @@ class ReadinessEngine:
             can_recover=can_recover,
             current_blockers=current_blockers,
             estimated_downtime_minutes=int(max_downtime * 60),
-            critical_systems_verified=["Electronic Health Records (EHR)", "Office Network"], # Mocked
-            critical_systems_assumed=sorted(["Medical Devices", "HVAC"]) # Mocked
+            # No connector reports on a named critical system, so none is verified.
+            critical_systems_verified=[],
+            critical_systems_assumed=sorted(s.system_name for s in context.critical_systems),
         )
         business_continuity = BusinessContinuity(operational_readiness=operational_readiness)
         

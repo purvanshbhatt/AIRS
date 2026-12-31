@@ -76,7 +76,7 @@ export function derivePlainVerdict(report: DailyReadinessReport): PlainVerdict {
 
   const isReady = status === 'safe_to_open' || (pct >= 90 && failedCount === 0);
   if (isReady) {
-    if (backupVerified === false) {
+    if (backupVerified !== true) {
       return {
         tone: 'warning',
         verdict: 'Your systems look healthy, but we cannot confirm your backups would bring you back.',

@@ -113,6 +113,21 @@ def test_cyber_insurance_binder_names_no_insurer(db_session, client_with_org, en
         assert control in text, control
 
 
+def test_board_story_names_no_critical_system_nobody_checked(db_session, client_with_org, entitled):
+    """The board PDF printed two fixed systems as verified and two as assumed for every organization."""
+    resp = _generate(client_with_org, "board_story")
+    assert resp.status_code == 201, resp.text
+    dl = client_with_org.get(f"/api/reports/{resp.json()['id']}/download")
+    assert dl.status_code == 200, dl.text
+    text = " ".join(_pdf_text(dl.content).split())
+
+    for name in ("Electronic Health Records", "Office Network", "HVAC"):
+        assert name not in text, name
+    assert "Critical systems verified None verified Assumed (not verified): none" in text
+    assert "Can we recover from an incident? Not yet verified" in text
+    assert "Every evaluated check passed" not in text  # no check ran
+
+
 def test_boss_report_is_exactly_one_page(db_session, client_with_org, entitled):
     resp = _generate(client_with_org, "boss_report", title="Monday Boss Report")
     assert resp.status_code == 201, resp.text
