@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
@@ -18,12 +18,21 @@ from app.services.clinic_engine.v2.contracts import (
     ConnectorReadiness,
     VerificationExplanation,
 )
-from app.services.clinic_engine.v2.schema import ClinicMoment, Verdict
+from app.services.clinic_engine.v2.schema import ClinicMoment, EvidenceKind, Verdict
 from app.services.clinic_engine.v2.risk_engine import BusinessRiskEngine
 from app.services.clinic_engine.v2.action_engine import ActionEngine
 from app.services.clinic_engine.v2.trust_engine import TrustEngine
 from app.services.clinic_engine.v2.coverage_engine import CoverageEngine
 from app.services.clinic_engine.v2.explainability_engine import ExplainabilityEngine
+
+COVERAGE_LABELS = {
+    EvidenceKind.USER_ACCOUNT_STATUS.value: "User accounts",
+    EvidenceKind.DEVICE_SECURITY_STATUS.value: "Devices",
+    EvidenceKind.BACKUP_STATUS.value: "Backup jobs",
+    EvidenceKind.SECURITY_ALERT.value: "Security alerts",
+    EvidenceKind.VULNERABILITY_SCAN.value: "Vulnerabilities",
+}
+
 
 class ReadinessEngine:
     """The product layer aggregator.
@@ -40,12 +49,15 @@ class ReadinessEngine:
         self.coverage_engine = CoverageEngine(db)
         self.explainability_engine = ExplainabilityEngine()
 
-    def evaluate(self, org_id: str, moments: List[ClinicMoment], backup_items: int = 0) -> DailyReadinessReport:
+    def evaluate(self, org_id: str, moments: List[ClinicMoment],
+                 evidence_seen: Optional[Dict[str, List[str]]] = None) -> DailyReadinessReport:
         """The main product method. Produces the morning readiness check.
 
-        ``backup_items`` is how many backup jobs reported a result. Without any,
-        whether the organization can recover is not known.
+        ``evidence_seen`` holds the kinds of evidence each connector delivered.
+        A connector covers only those, and without a backup job that reported a
+        result, whether the organization can recover is not known.
         """
+        evidence_seen = evidence_seen or {}
         # 1. Build clinic context (Layer 1)
         context = self.risk_engine.build_clinic_context(org_id)
         
@@ -183,7 +195,8 @@ class ReadinessEngine:
         if any("backup" in c.label.lower() for c in failed_checks):
             can_recover = False
         else:
-            can_recover = True if backup_items else None
+            backup_seen = any(EvidenceKind.BACKUP_STATUS.value in kinds for kinds in evidence_seen.values())
+            can_recover = True if backup_seen else None
 
         # Ensure deterministic ordering for frontend arrays
         failed_checks.sort(key=lambda x: x.label)
@@ -210,10 +223,14 @@ class ReadinessEngine:
         # 9b. Connectors Readiness dynamically
         # Let's load the connectors for the org_id to build the connector readiness
         from app.models.connector import Connector, ConnectorStatus
+        failed_connectors = 0
         try:
             # Includes a connector that is mid-sync and has synced before.
             from app.services.clinic_engine.v2.coverage_engine import connected_connectors
             connector_models = connected_connectors(self.db, org_id)
+            failed_connectors = self.db.query(Connector).filter(
+                Connector.org_id == org_id, Connector.status == ConnectorStatus.error
+            ).count()
         except Exception:
             connector_models = []
         
@@ -231,30 +248,21 @@ class ReadinessEngine:
                 else:
                     last_sync_desc = f"{int(seconds/3600)} hours ago"
 
-            # Mock coverage depending on connector
-            coverage = []
-            missing = []
-            if c.connector_type == "microsoft":
-                coverage = ["Users", "Devices", "Email"]
-                missing = ["Conditional Access"]
-            elif c.connector_type == "veeam":
-                coverage = ["Server Backups"]
-                missing = ["Cloud Backups"]
-            elif c.connector_type == "wazuh":
-                coverage = ["Endpoints", "Network Logs"]
-                missing = ["Firewall Rules"]
+            # The AWS connector is registered under either name; its evidence uses one.
+            source = "aws_security_hub" if c.connector_type == "aws" else c.connector_type
+            kinds = evidence_seen.get(source, [])
 
             connectors_readiness.append(ConnectorReadiness(
                 name=conn_name,
                 connected=True,
                 last_verified_at=c.last_sync_at,
                 status=c.health_status or "unknown",
-                coverage=coverage,
-                missing_visibility=missing,
-                confidence_pct=100
+                coverage=[label for kind, label in COVERAGE_LABELS.items() if kind in kinds],
+                confidence_pct=self.trust_engine.connector_confidence(c)
             ))
 
-        connector_health_pct = 100 if all(c.status == "healthy" for c in connectors_readiness) else 60 if connectors_readiness else 0
+        healthy = sum(c.status == "healthy" for c in connectors_readiness)
+        connector_health_pct = 100 * healthy // ((len(connectors_readiness) + failed_connectors) or 1)
 
         # 9b. Timeline: what was checked overnight, in plain words, chronological.
         # Built from the evaluated checks (timestamped by the moment that
@@ -313,7 +321,7 @@ class ReadinessEngine:
             generated_at=datetime.now(timezone.utc),
             status=overall_status,
             clinic_health_pct=clinic_health_pct,
-            connector_health_pct=95,  # Mock for now
+            connector_health_pct=connector_health_pct,
             greeting=greeting,
             summary=summary,
             timeline=timeline,

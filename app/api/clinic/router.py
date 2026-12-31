@@ -340,7 +340,7 @@ async def get_clinic_readiness(
     # ReadinessEngine correctly returns status=unknown, clinic_health_pct=0.
     # This is the honest "not yet verified" state per Phase 4.
     readiness_engine = ReadinessEngine(db)
-    report = readiness_engine.evaluate(org_id, moments, backup_items=evidence_stats["backup_items"])
+    report = readiness_engine.evaluate(org_id, moments, evidence_seen=evidence_stats["evidence_seen"])
 
     # Record Business Value Metrics
     metrics_engine = MetricsEngine(db)

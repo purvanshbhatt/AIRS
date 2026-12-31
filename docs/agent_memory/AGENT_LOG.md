@@ -3821,3 +3821,30 @@ Blocked By:
 Affected Teams:
 * Backend
 * Frontend
+
+---
+
+Date: 2026-12-30
+Agent: Claude Code (Opus 5.6)
+Task: Take the made-up connector coverage out of the readiness report.
+Changes Made:
+* A connector's "Covers" list names the kinds of evidence it delivered. "Missing visibility" is empty.
+* Per-connector confidence follows the health and age of the last sync. Connector health is the share of connected and failed connectors that are healthy.
+* Wazuh no longer counts as network monitoring.
+* `ReadinessEngine.evaluate` takes `evidence_seen` in place of `backup_items`; both come from `evaluate_events`.
+Files Modified:
+* `app/services/clinic_engine/v2/` (contracts, coverage, evidence collection, readiness and trust engines), `app/api/clinic/router.py`, `app/reports/readiness_source.py`, new `tests/test_connector_coverage_evidence.py`.
+Dependencies:
+* None added.
+Verification:
+* 16 of the 17 new tests failed before the change. Full backend suite: 2071 passed, 6 skipped. Full frontend suite: 579 passed. The report models still match `openapi.json`.
+* The text of two PDF reports was read for an organization with healthy, degraded and failed connectors.
+* Not checked: a signed-in real organization, the Android app.
+Business Impact:
+* Reports for auditors and insurers no longer say that a connector covers data it does not read.
+Next Recommended Task:
+* Base the "Monitored" area list on delivered evidence as well.
+Blocked By:
+* None
+Affected Teams:
+* Backend

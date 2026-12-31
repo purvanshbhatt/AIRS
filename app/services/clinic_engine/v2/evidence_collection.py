@@ -34,19 +34,20 @@ logger = logging.getLogger("airs.clinic_engine.v2.evidence_collection")
 EvidenceKey = Tuple[str, str, str, str]
 
 
-def new_stats() -> Dict[str, int]:
-    """Counters describing what a collection pass read and collapsed."""
+def new_stats() -> Dict[str, Any]:
+    """Counters describing what a collection pass read and collapsed, and the
+    kinds of evidence each connector delivered (``evidence_seen``)."""
     return {
         "events": 0,
         "duplicate_events_skipped": 0,
         "evidence_items": 0,
-        "backup_items": 0,
+        "evidence_seen": {},
         "repeat_observations_collapsed": 0,
         "duplicate_checks_collapsed": 0,
     }
 
 
-def _bump(stats: Optional[Dict[str, int]], key: str, amount: int = 1) -> None:
+def _bump(stats: Optional[Dict[str, Any]], key: str, amount: int = 1) -> None:
     if stats is not None:
         stats[key] = stats.get(key, 0) + amount
 
@@ -94,7 +95,7 @@ def _newest_first(events: List[Any]) -> List[Any]:
     return [events[i] for i in order]
 
 
-def _unique_events(events: List[Any], stats: Optional[Dict[str, int]]) -> List[Any]:
+def _unique_events(events: List[Any], stats: Optional[Dict[str, Any]]) -> List[Any]:
     """Drop stored copies of the same source event (same system, same native id)."""
     seen = set()
     unique = []
@@ -110,7 +111,7 @@ def _unique_events(events: List[Any], stats: Optional[Dict[str, int]]) -> List[A
     return unique
 
 
-def collect_evidence(events: List[Any], stats: Optional[Dict[str, int]] = None) -> List[Evidence]:
+def collect_evidence(events: List[Any], stats: Optional[Dict[str, Any]] = None) -> List[Evidence]:
     """Extract evidence from ``events``, one item per entity, newest wins.
 
     Each provider is first shown every event at once, so its own rules apply
@@ -151,11 +152,14 @@ def collect_evidence(events: List[Any], stats: Optional[Dict[str, int]] = None) 
         described |= from_this_event
 
     _bump(stats, "evidence_items", len(evidence))
-    _bump(stats, "backup_items", sum(e.kind == EvidenceKind.BACKUP_STATUS for e in evidence))
+    if stats is not None:
+        kinds: Dict[str, List[str]] = stats.setdefault("evidence_seen", {})
+        for connector, kind in sorted({(e.source_connector, EvidenceKind(e.kind).value) for e in evidence}):
+            kinds.setdefault(connector, []).append(kind)
     return evidence
 
 
-def dedupe_moments(moments: List[ClinicMoment], stats: Optional[Dict[str, int]] = None) -> List[ClinicMoment]:
+def dedupe_moments(moments: List[ClinicMoment], stats: Optional[Dict[str, Any]] = None) -> List[ClinicMoment]:
     """One moment per id. The id is a hash of the capability and the evidence
     the verdict rests on, so equal ids are the same finding. Order is kept."""
     seen = set()
@@ -172,7 +176,7 @@ def dedupe_moments(moments: List[ClinicMoment], stats: Optional[Dict[str, int]] 
 def evaluate_events(
     events: List[Any],
     engine: Optional[ClinicEvaluationEngine] = None,
-) -> Tuple[List[ClinicMoment], Dict[str, int]]:
+) -> Tuple[List[ClinicMoment], Dict[str, Any]]:
     """Stored events -> de-duplicated evidence -> moments, plus what was collapsed.
 
     ``engine`` lets a caller supply its own evaluation engine; by default a

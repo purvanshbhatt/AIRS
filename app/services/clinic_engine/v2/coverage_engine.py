@@ -14,7 +14,8 @@ ALL_COVERAGE_AREAS = [
     ("Backup & Recovery", ["veeam", "datto"]),
     ("Firewall", ["firewall"]),  # Future
     ("Medical Devices", ["medical_device_monitor"]),  # Future
-    ("Network Security", ["wazuh", "firewall"]),
+    # Wazuh reports devices, vulnerabilities and alerts, not network traffic.
+    ("Network Security", ["firewall"]),  # Future
     ("Vulnerability Scanning", ["wazuh", "qualys"]),
     # The AWS connector is registered under either "aws" or "aws_security_hub".
     ("Cloud Security", ["aws_security_hub", "aws", "azure_security_center", "gcp_scc"]),
