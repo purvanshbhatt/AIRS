@@ -3,6 +3,13 @@ Date: 2026-12-23
 Status: Branch `fix/stitch-calendar-netmap-ai-threats` pushed (not merged): Stitch loop fixes (tenant leaks, telemetry socket auth), audit calendar day counting, network map rebuilt, AI Scam Readiness check, Logic Firewall on Gemini inputs. Backend 1927 passed; vitest 575 passed; build ok.
 
 ## Recent Actions
+- 2026-12-30 Connector coverage in the readiness report (branch `fix/connector-coverage-evidence` from `staging` at `ae2d0da`):
+  - Each connector's "Covers" list now names only the kinds of evidence it delivered in the evaluated window. It was fixed text that claimed Microsoft 365 email and Wazuh network logs, which no connector reads. "Missing visibility" is empty, because nothing works it out.
+  - Per-connector confidence uses the same rule as the checks (health and age of the last sync) instead of a fixed 100. Connector health is the share of connected and failed connectors that are healthy, instead of a fixed 95.
+  - An area is "Monitored" only when a connector that can cover it delivered the evidence it needs. A connected system that delivered nothing monitors nothing, so Splunk no longer counts as "Security Analytics" and Wazuh no longer counts as "Network Security". A vulnerability scan that finds nothing also reads as not monitored, because the connector does not report that a scan ran.
+  - PDF reports still say that a connected backup system has not reported a job, and the technology pages say "Not verified yet" instead of "Not connected".
+  - MFA is never "Monitored": no check looks at it, though Microsoft 365 sends each account's MFA state. The HIPAA and insurance PDFs say "Not yet verified" for MFA and for password management. To show more, add an MFA check first; it would change scores.
+  - Found, not fixed: the timeline says "sent fresh data" for any completed sync. A Veeam job whose `type` is null stops the evaluation of all evidence for that report.
 - 2026-12-28 Recovery claim (same branch `fix/unverified-critical-systems`, pull request 27 into `staging`):
   - `can_recover` is now true, false or null. Null means no backup job has reported a result; it used to be true for an organization with nothing connected. The Recovery page, Today page and PDFs say "cannot tell yet" or "Not yet verified".
   - True only means that recent backup jobs completed. No connector reads restore tests, protection from deletion or recovery time, so "Ransomware Safe", "0 Min / Optimal" and the drawn 7-day history are gone for real organizations.
@@ -12,7 +19,7 @@ Status: Branch `fix/stitch-calendar-netmap-ai-threats` pushed (not merged): Stit
 - 2026-12-28 Critical systems in the readiness report (branch `fix/unverified-critical-systems` from `staging` at `4596c9a`, pull request 27):
   - Every organization's report named the same two systems as verified and two as assumed. No connector reports on a named critical system, so the verified list is now empty, and the assumed list holds the systems on record. Only the demo seeder writes such records, so real organizations get two empty lists.
   - The bundled frontend demo sample is unchanged.
-  - Found, not fixed: The per-connector "Covers" lists are fixed text and name data the connectors do not read (Microsoft 365 email, Wazuh network logs). `connector_health_pct` is a fixed 95.
+  - Found: the per-connector "Covers" lists and `connector_health_pct` were fixed values. Fixed on 2026-12-30.
 - 2026-12-27 API keys and webhooks survive a restart (branch `fix/durable-api-keys-webhooks` from `staging` at `afaf259`):
   - `api_keys` and `webhooks` are in the durable mirror. Keys are stored as a hash only. The webhook secret is encrypted in SQL (`EncryptedString`, migration `b5d1f7a2c4e8`) and in Firestore, and is restored as the customer typed it.
   - Revoking a key or deleting a webhook also removes its Firestore copy and leaves an erasure marker, so a late write from another instance cannot bring it back. If that fails the route answers 503, because a restart would bring the row back.

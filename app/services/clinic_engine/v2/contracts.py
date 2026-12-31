@@ -169,8 +169,8 @@ class ConnectorReadiness(BaseModel):
     status: str                 # "healthy", "degraded", "unreachable"
     connected: bool
     last_verified_at: Optional[datetime] = None
-    coverage: List[str] = Field(default_factory=list)  # ["Users", "Email", "MFA"]
-    missing_visibility: List[str] = Field(default_factory=list)   # ["Conditional Access"]
+    coverage: List[str] = Field(default_factory=list)  # what it delivered: ["User accounts", "Devices"]
+    missing_visibility: List[str] = Field(default_factory=list)   # not known yet, so always empty
     confidence_pct: int = 100
 
 

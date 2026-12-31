@@ -3847,3 +3847,85 @@ Blocked By:
 Affected Teams:
 * Backend
 * Frontend
+
+---
+
+Date: 2026-12-30
+Agent: Claude Code (Opus 5.6)
+Task: Take the made-up connector coverage out of the readiness report.
+Changes Made:
+* A connector's "Covers" list names the kinds of evidence it delivered. "Missing visibility" is empty.
+* Per-connector confidence follows the health and age of the last sync. Connector health is the share of connected and failed connectors that are healthy.
+* Wazuh no longer counts as network monitoring.
+* `ReadinessEngine.evaluate` takes `evidence_seen` in place of `backup_items`; both come from `evaluate_events`.
+Files Modified:
+* `app/services/clinic_engine/v2/` (contracts, coverage, evidence collection, readiness and trust engines), `app/api/clinic/router.py`, `app/reports/readiness_source.py`, new `tests/test_connector_coverage_evidence.py`.
+Dependencies:
+* None added.
+Verification:
+* 16 of the 17 new tests failed before the change. Full backend suite: 2071 passed, 6 skipped. Full frontend suite: 579 passed. The report models still match `openapi.json`.
+* The text of two PDF reports was read for an organization with healthy, degraded and failed connectors.
+* Not checked: a signed-in real organization, the Android app.
+Business Impact:
+* Reports for auditors and insurers no longer say that a connector covers data it does not read.
+Next Recommended Task:
+* Base the "Monitored" area list on delivered evidence as well.
+Blocked By:
+* None
+Affected Teams:
+* Backend
+
+---
+
+Date: 2026-12-30
+Agent: Claude Code (Opus 5.6)
+Task: Base the "Monitored" area list on delivered evidence.
+Changes Made:
+* An area is monitored only when a connector that can cover it delivered the evidence it needs. It used to go by the type of the connected system.
+* `CoverageEngine.assess_coverage` requires `evidence_seen`.
+* PDF reports find a connected backup system in the connector list, so one that sent nothing is not called disconnected. The technology pages say "No data received".
+Files Modified:
+* `app/services/clinic_engine/v2/coverage_engine.py`, `app/services/clinic_engine/v2/readiness_engine.py`, `app/reports/templates.py`, `frontend/src/components/technology/DomainLiveView.tsx`, `frontend/src/test/domain-pages-live.test.tsx`, `tests/test_connector_coverage_evidence.py`, `tests/test_connected_connectors.py`, `tests/test_pilot_blockers.py`.
+Dependencies:
+* None added.
+Verification:
+* Five new tests failed before the change. Full backend suite: 2079 passed, 6 skipped. Full frontend suite: 579 passed; type check clean.
+* Two existing test files now pass evidence to the coverage engine; what they assert is unchanged. One page test expects the new wording.
+* The text of the HIPAA and insurance PDFs was read for an organization with silent connectors.
+* Not checked: a signed-in real organization, the technology pages in a browser.
+Business Impact:
+* Auditors and insurers no longer see an area as monitored when the connected system sent nothing.
+Next Recommended Task:
+* Decide what the reports say about multi-factor authentication: no check looks at it, yet it shows as "Monitored; no failing check" even when an account has it off.
+Blocked By:
+* None
+Affected Teams:
+* Backend
+* Frontend
+
+---
+
+Date: 2026-12-30
+Agent: Claude Code (Opus 5.6)
+Task: Stop reporting multi-factor authentication as monitored.
+Changes Made:
+* MFA is never a monitored area, because no check looks at it. The HIPAA rows for MFA and password management and the insurance row for MFA say "Not yet verified".
+* The PDF rows without evidence say "no evidence covers this safeguard". The technology pages say "Not verified yet".
+Files Modified:
+* `app/services/clinic_engine/v2/coverage_engine.py`, `app/reports/templates.py`, `frontend/src/components/technology/DomainLiveView.tsx`, `frontend/src/test/domain-pages-live.test.tsx`, `tests/test_connector_coverage_evidence.py`, `tests/test_pilot_blockers.py`.
+Dependencies:
+* None added.
+Verification:
+* The new test failed before the change with MFA on and off. Full backend suite: 2081 passed, 6 skipped. Full frontend suite: 579 passed; type check clean.
+* `test_microsoft_365_alone_is_not_reported_as_covering_email` expected MFA among the areas Microsoft 365 covers. It now expects MFA not to be monitored.
+* The three rows were read in the PDFs for an account with MFA off.
+* Not checked: a signed-in real organization, the technology pages in a browser.
+Business Impact:
+* An insurer or auditor no longer reads "no failing check" for MFA that nobody checked.
+Next Recommended Task:
+* Decide whether to add an MFA check to the readiness engine. It would change scores.
+Blocked By:
+* None
+Affected Teams:
+* Backend
+* Frontend
