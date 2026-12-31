@@ -4,6 +4,7 @@ Integration endpoints (API keys + webhooks).
 In demo mode (ENV=demo), write operations are blocked with 403 Forbidden.
 """
 
+import logging
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, BackgroundTasks
@@ -13,6 +14,7 @@ from app.core.auth import User, require_auth, require_org_access
 from app.core.demo_guard import require_writable
 from app.core.entitlements import require_entitlement
 from app.db.database import get_db
+from app.db.durable_mirror import MirrorPurgeError
 from app.services.billing.entitlements import Entitlement
 from app.schemas.integrations import (
     ApiKeyCreateRequest,
@@ -41,6 +43,7 @@ from app.services.wazuh_client import WazuhClient
 from app.services.audit import record_audit_event
 from app.models.wazuh_config import WazuhConfig
 
+logger = logging.getLogger("airs.api.integrations")
 router = APIRouter()
 
 
@@ -88,7 +91,15 @@ async def delete_api_key(
     _: None = Depends(require_writable),
 ):
     service = IntegrationService(db, owner_uid=user.uid)
-    if not service.deactivate_api_key(key_id):
+    try:
+        revoked = service.deactivate_api_key(key_id)
+    except MirrorPurgeError as exc:
+        logger.error("Stored copy of API key %s could not be removed: %s", key_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The key is off for now, but its stored copy could not be removed. Revoke it again.",
+        )
+    if not revoked:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="API key not found")
 
 
@@ -134,7 +145,15 @@ async def delete_webhook(
     _: None = Depends(require_writable),
 ):
     service = IntegrationService(db, owner_uid=user.uid)
-    if not service.delete_webhook(webhook_id):
+    try:
+        deleted = service.delete_webhook(webhook_id)
+    except MirrorPurgeError as exc:
+        logger.error("Stored copy of webhook %s could not be removed: %s", webhook_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The webhook is off for now, but its stored copy could not be removed. Delete it again.",
+        )
+    if not deleted:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Webhook not found")
 
 

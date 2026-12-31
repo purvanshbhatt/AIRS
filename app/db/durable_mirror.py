@@ -40,6 +40,7 @@ logger = logging.getLogger("airs.db.durable_mirror")
 _SUPPRESS_KEY = "_durable_mirror_suppress"
 _OPS_KEY = "_durable_mirror_ops"
 _BATCH_SIZE = 400
+_WRAPPED_KEY = "wrapped_by_mirror"
 
 
 @dataclass
@@ -71,6 +72,9 @@ MIRROR_SPECS: List[MirrorSpec] = [
     # every restart would announce the same change again.
     MirrorSpec("alert_devices"),
     MirrorSpec("alert_states"),
+    # Integrations created in Settings. A key is only ever stored as a hash.
+    MirrorSpec("api_keys"),
+    MirrorSpec("webhooks", ciphertext_columns=("secret",)),
     # Registered when the vulnerability-intelligence models exist.
     MirrorSpec("tech_web_assets"),
     MirrorSpec("web_assets"),
@@ -83,10 +87,11 @@ _registered = False
 _client_factory: Optional[Callable[[], Any]] = None  # injectable for tests
 
 # Erasure markers. A tombstone holds only an identifier and a time; restore
-# skips (and removes) any mirrored row that belongs to a tombstoned
-# organization or connector, so erased data cannot come back after a restart.
+# skips (and removes) any mirrored row that is tombstoned itself or belongs to a
+# tombstoned organization or connector, so erased data cannot come back after a
+# restart.
 TOMBSTONE_TABLE = "tombstones"
-_ORG_COLUMNS = ("org_id", "organization_id")
+_ORG_COLUMNS = ("org_id", "organization_id", "owner_org_id")
 
 
 class MirrorPurgeError(RuntimeError):
@@ -154,11 +159,27 @@ def _protect_ciphertext(value: Any, table: str, column: str) -> Any:
         from app.core.security.encryption import get_encryption_service
         svc = get_encryption_service()
         if svc.enabled:
-            return json.dumps(svc.encrypt_fields({"value": text}, sensitive_fields={"value"}))
+            return json.dumps(svc.encrypt_fields({"value": text, _WRAPPED_KEY: True}, sensitive_fields={"value"}))
     except Exception as exc:  # pragma: no cover - defensive
         logger.error("Mirror encryption failed for %s.%s: %s", table, column, exc)
     logger.warning("Refusing to mirror plaintext %s.%s (no encryption key); row stored without it", table, column)
     return None
+
+
+def _unwrap_ciphertext(value: Any) -> Any:
+    """Undo the encryption ``_protect_ciphertext`` added, so a restored row holds its own value.
+
+    A value the application had already encrypted (connector credentials) is
+    returned as it is. So is one that no loaded key can decrypt.
+    """
+    try:
+        doc = json.loads(value)
+    except (json.JSONDecodeError, TypeError):
+        return value
+    if not isinstance(doc, dict) or not doc.get(_WRAPPED_KEY):
+        return value
+    from app.db.types import EncryptedString
+    return EncryptedString().process_result_value(value, None)
 
 
 def _row_payload(obj: Any, spec: MirrorSpec) -> Tuple[str, Dict[str, Any]]:
@@ -299,7 +320,7 @@ def org_column_for(table: str) -> Optional[str]:
 
 
 def record_tombstone(kind: str, identifier: str) -> None:
-    """Mark an organization (``org``) or connector (``connector``) as erased."""
+    """Mark an organization (``org``), a connector (``connector``) or one mirrored row (``row``) as erased."""
     try:
         client = _purge_client()
         if client is None:
@@ -309,6 +330,16 @@ def record_tombstone(kind: str, identifier: str) -> None:
         )
     except Exception as exc:
         raise MirrorPurgeError(f"Could not record the erasure marker for {kind} {identifier}: {exc}") from exc
+
+
+def erase_mirror_row(table: str, row_id: str) -> None:
+    """Remove one mirrored row for good.
+
+    The marker matters: another instance that loaded the row earlier can still
+    write it back. Raises ``MirrorPurgeError`` when the copy cannot be erased.
+    """
+    record_tombstone("row", row_id)
+    purge_mirror_rows(table, "id", row_id, document_id=row_id)
 
 
 def purge_mirror_rows(table: str, column: str, value: str, *, document_id: Optional[str] = None) -> int:
@@ -335,7 +366,7 @@ def purge_mirror_rows(table: str, column: str, value: str, *, document_id: Optio
 
 
 def _load_tombstones(client: Any) -> Dict[str, set]:
-    found: Dict[str, set] = {"org": set(), "connector": set()}
+    found: Dict[str, set] = {"org": set(), "connector": set(), "row": set()}
     try:
         for doc in client.collection(collection_name(TOMBSTONE_TABLE)).stream():
             data = doc.to_dict() or {}
@@ -347,6 +378,8 @@ def _load_tombstones(client: Any) -> Dict[str, set]:
 
 
 def _is_erased(table: str, data: Dict[str, Any], tombstones: Dict[str, set]) -> bool:
+    if str(data.get("id")) in tombstones["row"]:
+        return True
     for name in _ORG_COLUMNS:
         if data.get(name) and str(data[name]) in tombstones["org"]:
             return True
@@ -406,6 +439,8 @@ def restore_from_mirror(db: Session) -> Dict[str, int]:
                         if ts_aware < cutoff:
                             continue
                     row = {k: v for k, v in data.items() if k in columns}
+                    for column in spec.ciphertext_columns:
+                        row[column] = _unwrap_ciphertext(row.get(column))
                     try:
                         with db.begin_nested():
                             db.merge(model(**row))

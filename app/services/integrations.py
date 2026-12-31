@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.frameworks import get_framework_refs
 from app.core.logging import event_logger
 from app.db.database import SessionLocal
+from app.db.durable_mirror import erase_mirror_row
 from app.models.api_key import ApiKey
 from app.models.assessment import Assessment, AssessmentStatus
 from app.models.external_finding import ExternalFinding
@@ -147,6 +148,11 @@ class IntegrationService:
         ]
 
     def deactivate_api_key(self, key_id: str) -> bool:
+        """Switch a key off now and remove its durable copy.
+
+        Raises ``MirrorPurgeError`` when the copy could not be removed: a
+        restart would bring the key back, so the caller must not report success.
+        """
         row = self.db.query(ApiKey).filter(ApiKey.id == key_id).first()
         if not row:
             return False
@@ -157,6 +163,7 @@ class IntegrationService:
 
         row.is_active = False
         self.db.commit()
+        erase_mirror_row("api_keys", key_id)
         return True
 
     def create_webhook(
@@ -210,6 +217,7 @@ class IntegrationService:
         ]
 
     def delete_webhook(self, webhook_id: str) -> bool:
+        """Stop deliveries now and remove the durable copy. Raises like ``deactivate_api_key``."""
         hook = self.db.query(Webhook).filter(Webhook.id == webhook_id).first()
         if not hook:
             return False
@@ -218,6 +226,7 @@ class IntegrationService:
             return False
         hook.is_active = False
         self.db.commit()
+        erase_mirror_row("webhooks", webhook_id)
         return True
 
     def get_webhook_for_owner(self, webhook_id: str) -> Optional[Webhook]:
