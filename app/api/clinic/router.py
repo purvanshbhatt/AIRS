@@ -7,7 +7,7 @@ from datetime import datetime, timezone, timedelta
 
 from app.services.clinic_engine.v2.schema import RawEvent
 from app.services.clinic_engine.v2.engine import ClinicEvaluationEngine
-from app.services.clinic_engine.v2.evidence_collection import evaluate_events
+from app.services.clinic_engine.v2.evidence_collection import evaluate_events, new_stats
 from app.services.clinic_engine.v2.morning_check import MorningCheckGeneratorV2, MorningCheckV2
 from app.services.clinic_engine.v2.providers import ProviderRegistry
 from app.core.auth import get_current_user, User, get_optional_user
@@ -324,8 +324,9 @@ async def get_clinic_readiness(
     # --- Extract Evidence, Evaluate Capabilities -> Moments ---
     # evaluate_events reads each entity once (newest observation) even when
     # several syncs stored a copy of it, so a finding is listed and scored once.
+    evidence_stats = new_stats()
     try:
-        moments, _evidence_stats = evaluate_events(events, ClinicEvaluationEngine())
+        moments, evidence_stats = evaluate_events(events, ClinicEvaluationEngine())
     except Exception as e:
         # Unknown philosophy: degradation is handled naturally by having 0 moments
         # ReadinessEngine will map missing data to Unknown state
@@ -339,7 +340,7 @@ async def get_clinic_readiness(
     # ReadinessEngine correctly returns status=unknown, clinic_health_pct=0.
     # This is the honest "not yet verified" state per Phase 4.
     readiness_engine = ReadinessEngine(db)
-    report = readiness_engine.evaluate(org_id, moments)
+    report = readiness_engine.evaluate(org_id, moments, backup_items=evidence_stats["backup_items"])
 
     # Record Business Value Metrics
     metrics_engine = MetricsEngine(db)

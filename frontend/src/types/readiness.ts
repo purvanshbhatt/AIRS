@@ -74,7 +74,8 @@ export function normalizeTimelineEvent(e: TimelineEvent, now: Date = new Date())
 
 export interface OperationalReadiness {
   can_operate_today: boolean;
-  can_recover: boolean;
+  /** null: no backup job has reported a result, so nothing is claimed. */
+  can_recover: boolean | null;
   current_blockers: string[];
   estimated_downtime_minutes: number;
   critical_systems_verified: string[];

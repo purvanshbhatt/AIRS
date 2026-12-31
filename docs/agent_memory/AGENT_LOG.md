@@ -3771,6 +3771,59 @@ Affected Teams:
 
 ---
 
+Date: 2026-12-28
+Agent: Claude Code (Opus 5.6)
+Task: Stop naming critical systems as verified when nothing checked them.
+Changes Made:
+* `app/services/clinic_engine/v2/readiness_engine.py`: the two fixed lists are gone. Verified is empty; assumed lists the organization's critical systems on record.
+Files Modified:
+* The file above, new `tests/test_critical_systems_evidence.py`, one test each in `tests/test_report_templates.py` and `frontend/src/test/readiness-plain-language.test.tsx`.
+Dependencies:
+* None added.
+Verification:
+* The seven new backend tests failed before the change. Full backend suite: 2042 passed, 6 skipped. Frontend tests of the touched pages: 104 passed; type check clean.
+* The Recovery page and the board PDF were looked at with the report of an organization without connectors.
+Business Impact:
+* A customer's report no longer claims a verified system without evidence.
+Next Recommended Task:
+* Make `can_recover` depend on backup evidence, and derive connector coverage from what each connector reads.
+Blocked By:
+* None
+Affected Teams:
+* Backend
+* Frontend
+
+---
+
+Date: 2026-12-28
+Agent: Claude Code (Opus 5.6)
+Task: Answer "can we recover?" from backup evidence only.
+Changes Made:
+* `can_recover` is true, false or null; null when no backup job reported a result. The count of backup evidence comes from `evaluate_events`.
+* The Veeam connector and provider no longer treat a job without a result as a success.
+* The Recovery page, Today page and PDF reports state only that recent backups completed. The page draws the 7-day bars in the demo only and shows no recovery time when there is no estimate.
+* The PDF reports no longer say that every check passed when none ran, and the board is always asked for proof of a restore test.
+Files Modified:
+* `app/services/clinic_engine/v2/` (contracts, evidence collection, readiness engine, Veeam provider), `app/connectors/veeam.py`, `app/api/clinic/router.py`, `app/core/middleware.py`, `app/reports/` (readiness source, templates), the readiness pages and types in `frontend/src`, `openapi.json`, `docs/dev/android-api-contract.md`, new `tests/test_recovery_claim.py`.
+Dependencies:
+* None added.
+Verification:
+* The new tests failed before the change. Full backend suite: 2052 passed, 6 skipped; after a last change to report wording, the new test for it and every test that touches reports passed. Full frontend suite: 579 passed; type check clean.
+* The Recovery page (no evidence, completed backup) and the board PDF (no evidence) were looked at.
+* The tier 1 page test that expected "Ransomware Safe: YES" now expects "Recent backups completed: YES", because nothing supports the old wording.
+* Not checked: a real Veeam server, the Android app.
+Business Impact:
+* A customer without backup evidence is no longer told they can recover from an attack.
+Next Recommended Task:
+* Confirm with a real Veeam server which endpoint returns a job's last result.
+Blocked By:
+* None
+Affected Teams:
+* Backend
+* Frontend
+
+---
+
 Date: 2026-12-31
 Agent: Claude Code (Opus 5.6)
 Task: Stop paid organizations from disappearing after a backend restart.
@@ -3781,7 +3834,7 @@ Files Modified:
 Dependencies:
 * None added.
 Verification:
-* Both new cases failed before the change. Full backend suite: 2032 passed, 5 skipped.
+* Both new cases failed before the change. Full backend suite with pull request 27 merged in: 2051 passed, 5 skipped.
 * Not checked: a restart on staging or production.
 Business Impact:
 * A customer who pays no longer loses access when the backend restarts.

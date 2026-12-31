@@ -7,6 +7,16 @@ Status: Branch `fix/stitch-calendar-netmap-ai-threats` pushed (not merged): Stit
   - `sync_orgs_from_firestore` converted only `created_at` and `updated_at` to dates. SQLite refused the ISO string in `current_period_end`, so every organization with a billing end date was skipped (4 on staging at each start; none in the production logs read). Data stayed in Firestore.
   - The restore now takes the date fields from the `Organization` columns.
   - Open: background connector sync on staging starts but does not finish; workers time out. Likely Cloud Run CPU throttling between requests. Owner decision: always-on CPU or a scheduled HTTP job.
+- 2026-12-28 Recovery claim (same branch `fix/unverified-critical-systems`, pull request 27 into `staging`):
+  - `can_recover` is now true, false or null. Null means no backup job has reported a result; it used to be true for an organization with nothing connected. The Recovery page, Today page and PDFs say "cannot tell yet" or "Not yet verified".
+  - True only means that recent backup jobs completed. No connector reads restore tests, protection from deletion or recovery time, so "Ransomware Safe", "0 Min / Optimal" and the drawn 7-day history are gone for real organizations.
+  - The Veeam connector no longer records "Success, just now" for a job that reports no result.
+  - PDF reports no longer say "Every evaluated check passed" when no check ran, and the board is always asked for a restore test.
+  - Not checked: whether Veeam's `/api/v1/jobs` returns `lastResult` and `lastRun` at all. If it does not, recovery stays "not known" with Veeam connected.
+- 2026-12-28 Critical systems in the readiness report (branch `fix/unverified-critical-systems` from `staging` at `4596c9a`, pull request 27):
+  - Every organization's report named the same two systems as verified and two as assumed. No connector reports on a named critical system, so the verified list is now empty, and the assumed list holds the systems on record. Only the demo seeder writes such records, so real organizations get two empty lists.
+  - The bundled frontend demo sample is unchanged.
+  - Found, not fixed: The per-connector "Covers" lists are fixed text and name data the connectors do not read (Microsoft 365 email, Wazuh network logs). `connector_health_pct` is a fixed 95.
 - 2026-12-27 Backend for the native Android app (branch `fix/narrative-get-routes` from `staging` at `ea0829d`; the app itself is on `feat/android-v1`):
   - Suspicious-request log, live checks per framework (HIPAA Security Rule, NIST CSF 2.0), phone alerts, and AI apps found in Microsoft 365. Contract with real responses: `docs/dev/android-api-contract.md`.
   - AI scams answers and audit dates are mirrored, so a restart no longer loses them.

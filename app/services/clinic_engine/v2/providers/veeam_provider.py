@@ -19,6 +19,9 @@ class VeeamProvider(EvidenceProvider):
         for event in events:
             if event.event_type == 'veeam.backup_job':
                 payload = event.payload
+                failed = str(payload.get('status') or '').lower() in ('failed', 'error')
+                if not payload.get('last_successful_backup') and not failed:
+                    continue  # the job reported no result, so it proves nothing
                 evidences.append(Evidence(
                     kind=EvidenceKind.BACKUP_STATUS,
                     source_connector=cls.connector_type(),
