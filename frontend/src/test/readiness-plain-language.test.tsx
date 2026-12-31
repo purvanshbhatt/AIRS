@@ -157,6 +157,68 @@ describe('Readiness pages: plain-English verdict for non-technical readers', () 
     });
   });
 
+  it('says no system is confirmed when the report lists none', async () => {
+    const report = createMockDailyReadinessReport();
+    report.business_continuity!.operational_readiness = {
+      ...report.business_continuity!.operational_readiness,
+      critical_systems_verified: [],
+      critical_systems_assumed: [],
+    };
+    vi.mocked(api.getDailyReadinessReport).mockResolvedValue(report);
+
+    renderWithRouter(<RecoveryReadinessPage />);
+
+    expect(await screen.findByText('No connected system has confirmed a restorable copy yet.')).toBeInTheDocument();
+    screen.getByRole('button', { name: /Technical details/i }).click();
+    expect(await screen.findByText('Assumed (not verified)')).toBeInTheDocument();
+    expect(screen.queryByText(/Assumed, not confirmed/)).not.toBeInTheDocument();
+  });
+
+  describe('recovery claims', () => {
+    const withRecovery = (can_recover: boolean | null, connectors: any[] = []) => {
+      const report = createMockDailyReadinessReport({ status: 'safe_to_open', clinic_health_pct: 100, failed_checks: [], immediate_actions: [], connectors });
+      report.business_continuity = {
+        operational_readiness: {
+          can_operate_today: true,
+          can_recover,
+          current_blockers: [],
+          estimated_downtime_minutes: 0,
+          critical_systems_verified: [],
+          critical_systems_assumed: [],
+        },
+      };
+      return report;
+    };
+
+    it('claims nothing when no backup evidence exists', async () => {
+      vi.mocked(api.getDailyReadinessReport).mockResolvedValue(withRecovery(null));
+      const { container } = renderWithRouter(<RecoveryReadinessPage />);
+
+      expect(await screen.findByTestId('plain-verdict')).toHaveTextContent('We cannot tell yet whether you could recover from an attack.');
+      expect(screen.getByTestId('connect-first-empty-state')).toBeInTheDocument();
+      expect(screen.getByText('Recent backups completed: Unknown')).toBeInTheDocument();
+      expect(screen.getByText('Unable to verify')).toBeInTheDocument();
+      expect(container).not.toHaveTextContent(/0 ?Min|Optimal|Backups confirmed|PASS|YES/);
+      expect(screen.queryByText('Mon')).not.toBeInTheDocument();
+    });
+
+    it('states only what a completed backup job proves', async () => {
+      vi.mocked(api.getDailyReadinessReport).mockResolvedValue(withRecovery(true, [{ name: 'Backup System', status: 'healthy' }]));
+      const { container } = renderWithRouter(<RecoveryReadinessPage />);
+
+      expect(await screen.findByText('Recent backups completed: YES')).toBeInTheDocument();
+      expect(screen.getByTestId('plain-verdict')).toHaveTextContent('you would have recent backups to restore from');
+      expect(container).not.toHaveTextContent(/0 ?Min|cannot be deleted|Ransomware Safe/);
+      // No connector sends day-by-day history, so no chart is drawn for a real organisation.
+      expect(screen.queryByText('Mon')).not.toBeInTheDocument();
+    });
+
+    it('does not promise a healthy practice it can keep operating without backup evidence', () => {
+      expect(derivePlainVerdict(withRecovery(null)).verdict).toBe('Your systems look healthy, but we cannot confirm your backups would bring you back.');
+      expect(derivePlainVerdict(withRecovery(true)).verdict).toBe('You can keep operating if something goes wrong tonight.');
+    });
+  });
+
   it('derives verdicts deterministically without inventing numbers', () => {
     const healthy = derivePlainVerdict(createMockDailyReadinessReport({ status: 'safe_to_open', failed_checks: [], immediate_actions: [] }));
     expect(healthy.tone).toBe('ready');

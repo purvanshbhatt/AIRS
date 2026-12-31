@@ -86,24 +86,25 @@ export default function RecoveryReadinessPage() {
 
   const businessContinuity = report.business_continuity;
   const operationalReadiness = businessContinuity?.operational_readiness;
-  const hasRecoveryData = !!operationalReadiness;
-  const rtoMins = operationalReadiness?.estimated_downtime_minutes != null ? operationalReadiness.estimated_downtime_minutes : null;
+  const recentBackupsCompleted = operationalReadiness?.can_recover;
+  const hasRecoveryData = recentBackupsCompleted != null;
+  // 0 means the backend has no estimate, not an instant recovery.
+  const rtoMins = operationalReadiness?.estimated_downtime_minutes || null;
   const criticalSystems = operationalReadiness?.critical_systems_verified || [];
   const blockers = operationalReadiness?.current_blockers || [];
-  const isRansomwareSafe = operationalReadiness?.can_recover;
   const noSystemsConnected = !hasRecoveryData && !isDemo && (report.connectors || []).length === 0;
 
   // Plain-English recovery verdict, derived only from report fields
   const recoveryVerdict = !hasRecoveryData
     ? 'We cannot tell yet whether you could recover from an attack.'
-    : isRansomwareSafe === false || blockers.length > 0
+    : recentBackupsCompleted === false || blockers.length > 0
       ? 'If an attacker locked every computer tonight, you could not yet get back to work from backups.'
       : rtoMins !== null
         ? `If an attacker locked every computer tonight, you could be working again in about ${rtoMins} minutes.`
-        : 'If an attacker locked every computer tonight, you could get back to work from backups.';
+        : 'If an attacker locked every computer tonight, you would have recent backups to restore from.';
   const recoveryTone = !hasRecoveryData
     ? 'text-on-surface-variant'
-    : isRansomwareSafe === false || blockers.length > 0
+    : recentBackupsCompleted === false || blockers.length > 0
       ? 'text-critical-red'
       : 'text-ready-emerald';
 
@@ -124,7 +125,7 @@ export default function RecoveryReadinessPage() {
       {noSystemsConnected && (
         <ConnectFirstEmptyState
           title="Nothing to show yet: no backup system is connected."
-          body="Connect your backup system (for example Veeam) first. Once it sends data, this page shows whether backups are safe from deletion and how long a restore would take."
+          body="Connect your backup system (for example Veeam) first. Once it sends data, this page shows whether your recent backups completed."
         />
       )}
 
@@ -180,12 +181,12 @@ export default function RecoveryReadinessPage() {
               <History className={`w-4 h-4 ${hasRecoveryData ? 'text-ready-emerald' : 'text-on-surface-variant'}`} />
               <span>Backup Health (7 Days)</span>
             </h2>
-            <span className={`text-xs font-mono ${hasRecoveryData ? (isRansomwareSafe ? 'text-ready-emerald' : 'text-drift-amber') : 'text-on-surface-variant'}`}>
-              {hasRecoveryData ? (isRansomwareSafe ? 'Backups confirmed' : 'Backups not confirmed') : 'No data yet'}
+            <span className={`text-xs font-mono ${hasRecoveryData ? (recentBackupsCompleted ? 'text-ready-emerald' : 'text-drift-amber') : 'text-on-surface-variant'}`}>
+              {hasRecoveryData ? (recentBackupsCompleted ? 'Recent backups completed' : 'Recent backups not completed') : 'No data yet'}
             </span>
           </div>
 
-          {hasRecoveryData ? (
+          {hasRecoveryData && isDemo ? (
             <div className="flex justify-between items-end gap-3 h-32 pt-4">
               {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Today'].map((day, i) => (
                 <div key={day} className="flex flex-col items-center gap-2 flex-1 group">
@@ -200,7 +201,9 @@ export default function RecoveryReadinessPage() {
             </div>
           ) : (
             <div className="h-32 flex items-center justify-center bg-surface-container border border-dashed border-outline-variant/30 rounded-lg">
-              <span className="text-sm font-medium text-on-surface-variant">No live data from a backup system yet.</span>
+              <span className="text-sm font-medium text-on-surface-variant">
+                {hasRecoveryData ? 'Day-by-day backup history is not collected yet.' : 'No live data from a backup system yet.'}
+              </span>
             </div>
           )}
         </div>
@@ -234,24 +237,24 @@ export default function RecoveryReadinessPage() {
         <div className="col-span-1 md:col-span-6 bg-surface-container-low rounded-xl border border-surface-bright p-6 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2.5 mb-4">
-              <FileCheck className={`w-5 h-5 ${isRansomwareSafe != null ? (isRansomwareSafe ? 'text-ready-emerald' : 'text-critical-red') : 'text-on-surface-variant'}`} />
+              <FileCheck className={`w-5 h-5 ${recentBackupsCompleted != null ? (recentBackupsCompleted ? 'text-ready-emerald' : 'text-critical-red') : 'text-on-surface-variant'}`} />
               <h3 className="text-base font-semibold text-on-surface">Disaster Recovery Playbook</h3>
             </div>
             <p className="text-sm text-on-surface-variant mb-4">
-              {isRansomwareSafe == null
-                ? 'The step-by-step recovery plan activates once a backup system is connected and its copies are confirmed.'
-                : isRansomwareSafe
-                  ? 'The step-by-step recovery plan is ready: backup copies cannot be deleted by an attacker and can be restored.'
-                  : 'The step-by-step recovery plan is not ready: backup copies could not be confirmed as safe from deletion.'}
+              {recentBackupsCompleted == null
+                ? 'The step-by-step recovery plan activates once a connected backup system reports a completed backup.'
+                : recentBackupsCompleted
+                  ? 'Recent backup jobs completed, so there are copies to restore from. Protection from deletion and restore tests are not checked yet.'
+                  : 'The step-by-step recovery plan is not ready: a recent backup did not complete.'}
             </p>
           </div>
           <div className="p-4 rounded-lg bg-surface-container border border-outline-variant/30 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className={`w-2.5 h-2.5 rounded-full ${isRansomwareSafe != null ? (isRansomwareSafe ? 'bg-ready-emerald animate-pulse' : 'bg-critical-red') : 'bg-on-surface-variant'}`} />
-              <span className="text-xs font-mono text-on-surface" title="Backups that cannot be deleted (immutable) and were confirmed restorable">Ransomware Safe: {isRansomwareSafe != null ? (isRansomwareSafe ? 'YES' : 'NO') : 'Unknown'}</span>
+              <span className={`w-2.5 h-2.5 rounded-full ${recentBackupsCompleted != null ? (recentBackupsCompleted ? 'bg-ready-emerald animate-pulse' : 'bg-critical-red') : 'bg-on-surface-variant'}`} />
+              <span className="text-xs font-mono text-on-surface" title="Every reported backup job completed in the last 24 hours. Protection from deletion and restore tests are not checked.">Recent backups completed: {recentBackupsCompleted != null ? (recentBackupsCompleted ? 'YES' : 'NO') : 'Unknown'}</span>
             </div>
-            <span className={`text-xs font-mono font-semibold ${isRansomwareSafe != null ? (isRansomwareSafe ? 'text-ready-emerald' : 'text-critical-red') : 'text-on-surface-variant'}`}>
-              {isRansomwareSafe != null ? (isRansomwareSafe ? 'PASS' : 'FAIL') : 'UNVERIFIED'}
+            <span className={`text-xs font-mono font-semibold ${recentBackupsCompleted != null ? (recentBackupsCompleted ? 'text-ready-emerald' : 'text-critical-red') : 'text-on-surface-variant'}`}>
+              {recentBackupsCompleted != null ? (recentBackupsCompleted ? 'PASS' : 'FAIL') : 'UNVERIFIED'}
             </span>
           </div>
         </div>

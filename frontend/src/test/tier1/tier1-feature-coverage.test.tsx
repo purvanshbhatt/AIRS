@@ -655,7 +655,7 @@ describe('Tier 1: Feature Coverage (R1 - R8)', () => {
       expect(screen.getByText('Time to Recovery (RTO)')).toBeInTheDocument();
       expect(screen.getByText('45')).toBeInTheDocument();
       expect(screen.getByText('Disaster Recovery Playbook')).toBeInTheDocument();
-      expect(screen.getByText('Ransomware Safe: YES')).toBeInTheDocument();
+      expect(screen.getByText('Recent backups completed: YES')).toBeInTheDocument();
     });
 
     it('T1.R8.02: NeedsAttentionPage displays active critical gaps with clear severity badges', async () => {

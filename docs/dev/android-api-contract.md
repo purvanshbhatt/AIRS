@@ -24,6 +24,7 @@ What the app must not do:
 
 - Do not show an old assessment score or ask for an assessment. The status comes from `GET /api/clinic/readiness/{org_id}`.
 - While that status is `unknown`, do not show `can_recover`, and never show green.
+- `can_recover` is `null` when no backup job has reported a result. Show "not verified", never yes or no. `true` means recent backups completed, not that a restore was tested.
 - Do not show agent audits, or money and records "saved" figures. They are estimates, not evidence.
 - Say "supports" for a framework requirement, never "compliant" or "passed".
 

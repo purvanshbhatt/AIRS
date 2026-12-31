@@ -198,7 +198,8 @@ class ReadinessTrend(BaseModel):
 class OperationalReadiness(BaseModel):
     """Answers core business continuity questions."""
     can_operate_today: bool
-    can_recover: bool
+    # True: every reported backup job completed recently. False: one did not. None: no backup evidence.
+    can_recover: Optional[bool] = None
     current_blockers: List[str] = Field(default_factory=list)
     estimated_downtime_minutes: int = 0
     critical_systems_verified: List[str] = Field(default_factory=list)

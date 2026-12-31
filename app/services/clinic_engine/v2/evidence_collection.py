@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from app.services.clinic_engine.v2.engine import ClinicEvaluationEngine
 from app.services.clinic_engine.v2.providers import ProviderRegistry
-from app.services.clinic_engine.v2.schema import ClinicMoment, Evidence
+from app.services.clinic_engine.v2.schema import ClinicMoment, Evidence, EvidenceKind
 
 logger = logging.getLogger("airs.clinic_engine.v2.evidence_collection")
 
@@ -40,6 +40,7 @@ def new_stats() -> Dict[str, int]:
         "events": 0,
         "duplicate_events_skipped": 0,
         "evidence_items": 0,
+        "backup_items": 0,
         "repeat_observations_collapsed": 0,
         "duplicate_checks_collapsed": 0,
     }
@@ -150,6 +151,7 @@ def collect_evidence(events: List[Any], stats: Optional[Dict[str, int]] = None) 
         described |= from_this_event
 
     _bump(stats, "evidence_items", len(evidence))
+    _bump(stats, "backup_items", sum(e.kind == EvidenceKind.BACKUP_STATUS for e in evidence))
     return evidence
 
 

@@ -3,6 +3,16 @@ Date: 2026-12-23
 Status: Branch `fix/stitch-calendar-netmap-ai-threats` pushed (not merged): Stitch loop fixes (tenant leaks, telemetry socket auth), audit calendar day counting, network map rebuilt, AI Scam Readiness check, Logic Firewall on Gemini inputs. Backend 1927 passed; vitest 575 passed; build ok.
 
 ## Recent Actions
+- 2026-12-28 Recovery claim (same branch `fix/unverified-critical-systems`, pull request 27 into `staging`):
+  - `can_recover` is now true, false or null. Null means no backup job has reported a result; it used to be true for an organization with nothing connected. The Recovery page, Today page and PDFs say "cannot tell yet" or "Not yet verified".
+  - True only means that recent backup jobs completed. No connector reads restore tests, protection from deletion or recovery time, so "Ransomware Safe", "0 Min / Optimal" and the drawn 7-day history are gone for real organizations.
+  - The Veeam connector no longer records "Success, just now" for a job that reports no result.
+  - PDF reports no longer say "Every evaluated check passed" when no check ran, and the board is always asked for a restore test.
+  - Not checked: whether Veeam's `/api/v1/jobs` returns `lastResult` and `lastRun` at all. If it does not, recovery stays "not known" with Veeam connected.
+- 2026-12-28 Critical systems in the readiness report (branch `fix/unverified-critical-systems` from `staging` at `4596c9a`, pull request 27):
+  - Every organization's report named the same two systems as verified and two as assumed. No connector reports on a named critical system, so the verified list is now empty, and the assumed list holds the systems on record. Only the demo seeder writes such records, so real organizations get two empty lists.
+  - The bundled frontend demo sample is unchanged.
+  - Found, not fixed: The per-connector "Covers" lists are fixed text and name data the connectors do not read (Microsoft 365 email, Wazuh network logs). `connector_health_pct` is a fixed 95.
 - 2026-12-27 API keys and webhooks survive a restart (branch `fix/durable-api-keys-webhooks` from `staging` at `afaf259`):
   - `api_keys` and `webhooks` are in the durable mirror. Keys are stored as a hash only. The webhook secret is encrypted in SQL (`EncryptedString`, migration `b5d1f7a2c4e8`) and in Firestore, and is restored as the customer typed it.
   - Revoking a key or deleting a webhook also removes its Firestore copy and leaves an erasure marker, so a late write from another instance cannot bring it back. If that fails the route answers 503, because a restart would bring the row back.

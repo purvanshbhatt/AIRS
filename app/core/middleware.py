@@ -97,7 +97,7 @@ class CORSErrorSafetyMiddleware(BaseHTTPMiddleware):
                     "business_continuity": {
                         "operational_readiness": {
                             "can_operate_today": False,
-                            "can_recover": False,
+                            "can_recover": None,
                             "current_blockers": ["System unavailable"],
                             "estimated_downtime_minutes": 0,
                             "critical_systems_verified": [],
@@ -306,7 +306,7 @@ async def global_exception_handler(request: Request, exc: Exception) -> JSONResp
             "business_continuity": {
                 "operational_readiness": {
                     "can_operate_today": False,
-                    "can_recover": False,
+                    "can_recover": None,
                     "current_blockers": ["System unavailable"],
                     "estimated_downtime_minutes": 0,
                     "critical_systems_verified": [],

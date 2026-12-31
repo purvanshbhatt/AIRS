@@ -101,7 +101,7 @@ export default function TodayPage() {
           business_continuity: {
             operational_readiness: {
               can_operate_today: false,
-              can_recover: false,
+              can_recover: null,
               current_blockers: ['No security systems connected'],
               estimated_downtime_minutes: 0,
               critical_systems_verified: [],
@@ -1120,8 +1120,8 @@ export default function TodayPage() {
                             {plain.backupVerified === false
                               ? 'Backups could not be confirmed. If an attacker locked every computer, we cannot promise records would come back without paying.'
                               : plain.backupVerified === true
-                                ? 'Backups that cannot be deleted are confirmed. If an attacker locked every computer, records can be restored without paying a ransom.'
-                                : 'No backup system is connected yet, so recovery after an attack cannot be confirmed.'}
+                                ? 'Recent backup jobs completed, so there are copies to restore from. Protection from deletion and restore tests are not checked yet.'
+                                : 'No connected system has reported a completed backup yet, so recovery after an attack cannot be confirmed.'}
                           </p>
                         </div>
                         <div className="p-4 rounded-xl bg-surface-container border border-surface-bright/40">
