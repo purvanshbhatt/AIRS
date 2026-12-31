@@ -54,6 +54,8 @@ RUN groupadd -g 10001 resilai && \
 
 # Copy application code with non-root ownership
 COPY --chown=resilai:resilai . /app
+# Writable mount point for docker-compose.airgap.yml's SQLite volume
+RUN mkdir -p /app/data && chown resilai:resilai /app/data
 
 USER resilai
 

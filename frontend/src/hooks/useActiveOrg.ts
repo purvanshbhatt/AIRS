@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { getOrganizations } from '../api';
+import { isFirebaseConfigured } from '../lib/firebase';
 import { detectVerticalFromLocation } from '../contexts/VerticalContext';
 import type { Organization } from '../types';
 
@@ -99,7 +100,8 @@ export function useActiveOrg(): ActiveOrgState {
       return;
     }
 
-    if (!user) {
+    // Without Firebase (air-gapped or local dev) there is no user; the API serves orgs without a token.
+    if (!user && isFirebaseConfigured) {
       setOrgs([]);
       setSelectedOrgId('');
       setLoading(false);

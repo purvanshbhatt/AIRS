@@ -34,7 +34,8 @@ const firebaseConfig = {
 };
 
 // Check if Firebase config is available and key looks valid for web auth usage.
-export const isFirebaseConfigured = Boolean(
+// Air-gapped builds have no route to Firebase, so they run without sign-in (API has AUTH_REQUIRED=false).
+export const isFirebaseConfigured = import.meta.env.VITE_APP_ENV !== 'airgap' && Boolean(
   firebaseConfig.authDomain &&
   firebaseConfig.projectId &&
   firebaseConfig.apiKey &&

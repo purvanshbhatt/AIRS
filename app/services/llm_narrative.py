@@ -135,6 +135,10 @@ class LLMNarrativeGenerator:
     def _get_client(self):
         """Lazy-load Google Gemini client."""
         if not self._client and self.enabled:
+            from app.services.local_llm import local_llm_client
+            self._client = local_llm_client()
+            if self._client:
+                return self._client
             try:
                 from google import genai
                 if settings.GCP_PROJECT_ID:
@@ -158,18 +162,19 @@ class LLMNarrativeGenerator:
     def is_available(self) -> bool:
         """Check if LLM features are available."""
         # In demo mode, try without strict API key check
-        if self.demo_mode:
+        from app.services.local_llm import is_local_provider
+        if self.demo_mode or is_local_provider():
             return self.enabled and self._get_client() is not None
         return self.enabled and bool(self.api_key) and self._get_client() is not None
     
     def _generate_content(self, prompt: str, max_tokens: int = None) -> tuple[str, Optional[int]]:
         """Generate content using Gemini."""
-        from google.genai import types
+        from app.services.local_llm import generation_config
 
         response = self._get_client().models.generate_content(
             model=self.model,
             contents=prompt,
-            config=types.GenerateContentConfig(
+            config=generation_config(
                 temperature=self.temperature,
                 max_output_tokens=max_tokens or self.max_tokens,
             ),

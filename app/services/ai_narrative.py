@@ -101,14 +101,16 @@ def generate_board_story(summary_payload: Dict[str, Any]) -> Dict[str, Any]:
 
 def _generate_llm_board_story(summary_payload: Dict[str, Any]) -> Dict[str, Any]:
     import time
-    try:
-        from google import genai
-        from google.genai import types
-    except ImportError:
-        return _generate_fallback_board_story(summary_payload, llm_failed=True)
-        
-    client = None
-    if settings.GCP_PROJECT_ID:
+    from app.services.local_llm import generation_config, local_llm_client
+    client = local_llm_client()
+    client_is_remote = client is None
+    if client is None:
+        try:
+            from google import genai
+        except ImportError:
+            return _generate_fallback_board_story(summary_payload, llm_failed=True)
+
+    if client is None and settings.GCP_PROJECT_ID:
         try:
             client = genai.Client(vertexai=True, project=settings.GCP_PROJECT_ID, location=getattr(settings, 'GCP_REGION', 'us-central1'))
         except Exception:
@@ -154,7 +156,7 @@ Do NOT output anything except the JSON payload. No markdown blocks."""
     def generate_with_retry(prompt: str, retry_count: int = 0) -> Optional[str]:
         try:
             # We enforce JSON response via schema/mime if possible, but for flash we can just use prompt instructions
-            config = types.GenerateContentConfig(
+            config = generation_config(
                 temperature=settings.LLM_TEMPERATURE,
                 max_output_tokens=settings.LLM_MAX_TOKENS,
                 response_mime_type="application/json"
@@ -166,7 +168,8 @@ Do NOT output anything except the JSON payload. No markdown blocks."""
             )
             return response.text.strip() if response.text else None
         except Exception as e:
-            if retry_count < LLM_MAX_RETRIES:
+            # A local server that failed or timed out will do so again; fall back instead of waiting longer.
+            if retry_count < LLM_MAX_RETRIES and client_is_remote:
                 time.sleep(LLM_INITIAL_BACKOFF * (2 ** retry_count))
                 return generate_with_retry(prompt, retry_count + 1)
             return None

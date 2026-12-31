@@ -60,6 +60,9 @@ frontend/.env.*
 !frontend/.env.example
 !frontend/.env.development
 !frontend/.env.staging
+!frontend/.env.airgap
+# GGUF model weights for docker-compose.airgap.yml
+models/
 !frontend/.env.production
 
 # GCP / Firebase secrets & caches

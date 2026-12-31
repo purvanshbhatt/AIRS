@@ -51,7 +51,8 @@ async def get_llm_status():
             message="LLM features disabled. Set AIRS_USE_LLM=true to enable."
         )
     
-    if not settings.GEMINI_API_KEY:
+    local = settings.LLM_PROVIDER == "openai_compatible"
+    if not settings.GEMINI_API_KEY and not local:
         return LLMStatusResponse(
             enabled=True,
             available=False,
@@ -64,7 +65,10 @@ async def get_llm_status():
         enabled=True,
         available=available,
         model=settings.LLM_MODEL if available else None,
-        message="LLM features available and ready (Gemini)." if available else "LLM initialization failed."
+        message=(
+            f"LLM features available and ready ({'local OpenAI-compatible server' if local else 'Gemini'})."
+            if available else "LLM initialization failed."
+        )
     )
 
 

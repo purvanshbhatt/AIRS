@@ -68,6 +68,7 @@ graph TD
 * 🏥 **[Clinic Pilot Guide](PILOT_GUIDE.md)** — Onboarding & operational guide for healthcare design partners.
 * 🔌 **[Connector Architecture](CONNECTORS.md)** — Integration specs for Microsoft, Veeam, Wazuh, and Splunk.
 * 🚀 **[Deployment Guide](DEPLOYMENT.md)** — Cloud Run, Firebase Hosting, and Firestore setup.
+* 🔒 **[Air-gapped Install](docs/AIRGAP.md)** — One host, no internet: deterministic scoring plus a local model for narratives.
 * 🔐 **[Security & Governance](SECURITY.md)** — Data isolation, field-level encryption, and compliance controls.
 * 🏛️ **[Full Architecture Specification](ARCHITECTURE.md)** — System design and data contracts.
 * 💼 **[Business Model & Strategy](BUSINESS_MODEL.md)** — Go-to-market and MSP tiering.
