@@ -309,7 +309,7 @@ export function DomainLiveView({ domain, icon: Icon }: DomainLiveViewProps) {
                         ? `Connected through ${area.source}`
                         : slice.total > 0 && !slice.anyMonitored
                           ? 'No active connection. The items below were read earlier.'
-                          : 'No data received'}
+                          : 'Not verified yet'}
                     </span>
                   </li>
                 ))}

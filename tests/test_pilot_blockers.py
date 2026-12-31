@@ -81,7 +81,9 @@ def test_microsoft_365_alone_is_not_reported_as_covering_email(monkeypatch, db_s
     assert "Email Security" in not_monitored
     assert "Email Security" not in monitored
     # What Microsoft 365 really feeds is still counted.
-    assert {"Users & Identities", "Multi-Factor Authentication", "Devices & Endpoints"} <= monitored
+    assert {"Users & Identities", "Devices & Endpoints"} <= monitored
+    # It also sends each account's MFA state, but no check looks at it.
+    assert "Multi-Factor Authentication" in not_monitored
 
 
 def test_no_existing_connector_claims_email_coverage(monkeypatch, db_session):

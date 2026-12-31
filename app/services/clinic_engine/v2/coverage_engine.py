@@ -14,7 +14,9 @@ ALL_COVERAGE_AREAS = [
     # covering this area. Listing Microsoft 365 here made reports say email
     # security was "Monitored" when nothing looked at it.
     ("Email Security", ["email_security_gateway"], None),  # Future
-    ("Multi-Factor Authentication", ["microsoft", "okta"], EvidenceKind.USER_ACCOUNT_STATUS),
+    # Same for MFA: Microsoft 365 sends each account's MFA state, but no
+    # capability looks at it. Add "microsoft" here together with that check.
+    ("Multi-Factor Authentication", [], None),
     ("Devices & Endpoints", ["microsoft", "wazuh", "crowdstrike"], EvidenceKind.DEVICE_SECURITY_STATUS),
     ("Backup & Recovery", ["veeam", "datto"], EvidenceKind.BACKUP_STATUS),
     ("Firewall", ["firewall"], None),  # Future

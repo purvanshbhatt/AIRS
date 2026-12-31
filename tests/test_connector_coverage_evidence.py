@@ -14,7 +14,7 @@ os.environ.setdefault("ENV", "local")
 from app.models.connector import Connector
 from app.models.organization import Organization
 from app.reports.readiness_source import build_readiness_report
-from app.reports.templates import _backup_status
+from app.reports.templates import HIPAA_MAP, INSURANCE_CONTROLS, _area_state, _backup_status
 from app.services.clinic_engine.v2.schema import RawEvent
 
 ORG = "org-coverage"
@@ -72,7 +72,7 @@ def test_connector_that_delivered_nothing_covers_nothing(db_session):
 
 
 @pytest.mark.parametrize("connector_type,event,areas", [
-    ("microsoft", "microsoft", ["Users & Identities", "Multi-Factor Authentication"]),  # no device arrived
+    ("microsoft", "microsoft", ["Users & Identities"]),  # no device arrived, and no check looks at MFA
     ("wazuh", "wazuh", ["Devices & Endpoints"]),  # no vulnerability scan, and network traffic is never read
     ("wazuh", "wazuh_scan", ["Vulnerability Scanning"]),
     ("veeam", "veeam", ["Backup & Recovery"]),
@@ -98,6 +98,19 @@ def test_area_names_the_connector_that_delivered(db_session):
     _connect(db_session, "wazuh")
     monitored = _report(db_session, [EVENTS["wazuh"]]).coverage.monitored
     assert [(a.area, a.source) for a in monitored] == [("Devices & Endpoints", "Security Monitor")]
+
+
+@pytest.mark.parametrize("mfa_enforced", [True, False])
+def test_reports_do_not_call_mfa_or_passwords_monitored(db_session, mfa_enforced):
+    """No check looks at either, so the account list alone proves nothing."""
+    _connect(db_session, "microsoft")
+    event = _event("microsoft.telemetry", {"entra_users": [dict(USER, mfa_enforced=mfa_enforced)]})
+    snapshot = {"readiness": _report(db_session, [event]).model_dump(mode="json")}
+    rows = [row[1:] for row in HIPAA_MAP] + INSURANCE_CONTROLS
+    claims = {name: _area_state(snapshot, areas, categories, keys)["state"]
+              for name, areas, categories, keys in rows if "MFA" in name or "Multi-factor" in name or "Password" in name}
+    assert len(claims) == 3
+    assert set(claims.values()) == {"unknown"}
 
 
 def test_report_does_not_call_a_silent_backup_system_disconnected(db_session):

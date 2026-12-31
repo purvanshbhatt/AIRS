@@ -3876,3 +3876,30 @@ Blocked By:
 Affected Teams:
 * Backend
 * Frontend
+
+---
+
+Date: 2026-12-30
+Agent: Claude Code (Opus 5.6)
+Task: Stop reporting multi-factor authentication as monitored.
+Changes Made:
+* MFA is never a monitored area, because no check looks at it. The HIPAA rows for MFA and password management and the insurance row for MFA say "Not yet verified".
+* The PDF rows without evidence say "no evidence covers this safeguard". The technology pages say "Not verified yet".
+Files Modified:
+* `app/services/clinic_engine/v2/coverage_engine.py`, `app/reports/templates.py`, `frontend/src/components/technology/DomainLiveView.tsx`, `frontend/src/test/domain-pages-live.test.tsx`, `tests/test_connector_coverage_evidence.py`, `tests/test_pilot_blockers.py`.
+Dependencies:
+* None added.
+Verification:
+* The new test failed before the change with MFA on and off. Full backend suite: 2081 passed, 6 skipped. Full frontend suite: 579 passed; type check clean.
+* `test_microsoft_365_alone_is_not_reported_as_covering_email` expected MFA among the areas Microsoft 365 covers. It now expects MFA not to be monitored.
+* The three rows were read in the PDFs for an account with MFA off.
+* Not checked: a signed-in real organization, the technology pages in a browser.
+Business Impact:
+* An insurer or auditor no longer reads "no failing check" for MFA that nobody checked.
+Next Recommended Task:
+* Decide whether to add an MFA check to the readiness engine. It would change scores.
+Blocked By:
+* None
+Affected Teams:
+* Backend
+* Frontend

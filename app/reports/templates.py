@@ -657,7 +657,7 @@ HIPAA_MAP = [
     # (citation, safeguard, coverage areas (substring), check categories, label keywords)
     ("§164.308(a)(1)(ii)(D)", "Information system activity review", ["Network Logs", "Endpoints"], ["device_security"], DEVICE_LABEL_KEYS),
     ("§164.308(a)(3)", "Workforce security: terminate access when staff leave", ["Users"], ["access_control"], ACCESS_LABEL_KEYS),
-    ("§164.308(a)(5)(ii)(D)", "Password / credential management", ["Users", "Multi-Factor"], [], MFA_LABEL_KEYS + ["password"]),
+    ("§164.308(a)(5)(ii)(D)", "Password / credential management", ["Multi-Factor"], [], MFA_LABEL_KEYS + ["password"]),
     ("§164.308(a)(7)", "Contingency plan: data backup and disaster recovery", ["Backup"], ["backup"], BACKUP_LABEL_KEYS),
     ("§164.310(d)", "Device and media controls", ["Devices"], ["device_security"], DEVICE_LABEL_KEYS),
     ("§164.312(a)(1)", "Technical access control (unique user ID, automatic logoff)", ["Users"], ["access_control"], ACCESS_LABEL_KEYS),
@@ -692,7 +692,7 @@ def _area_state(snapshot: Dict[str, Any], area_keys: List[str], categories: List
         src = ", ".join(sorted({a.get("source") or "connector" for a in monitored_areas}))
         return {"state": "monitored", "evidence": "Area monitored; no failing check in the evaluated window.",
                 "source": src, "verified_at": readiness.get("generated_at") or ""}
-    return {"state": "unknown", "evidence": f"{NOT_VERIFIED}: no connector covers this safeguard.", "source": "", "verified_at": ""}
+    return {"state": "unknown", "evidence": f"{NOT_VERIFIED}: no evidence covers this safeguard.", "source": "", "verified_at": ""}
 
 
 EVIDENCE_LABELS = {"pass": "Verified", "monitored": "Monitored", "fail": "Gap found", "warning": "Attention", "unknown": NOT_VERIFIED}
