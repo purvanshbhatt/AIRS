@@ -4,19 +4,15 @@ _Updated by the last agent session. Keep under 40 lines._
 ## Current state
 - Branch `staging`; `main` is brought up to it through a pull request at the end of each session (a direct push to `main` is not permitted). PR #16 merged 2026-12-22 (`b580789`). PRs #17 and #21 to #23 are on `staging` and in production since 2026-12-27.
 - Production API: `airs-api-00119-won` since 2026-12-22, promoted by CI (run 51106616935, approved by the owner) from staging's image (`commit=ec33da8`); health 200, no errors. Rollback target `airs-api-00117-vom`. Staging: `airs-api-staging-00097-5n9` (`378f2ac`, 2026-12-24; health 200, no ERROR logs). Both 1 GiB, at most 1 instance.
-- Production site (`resilai.org`, target `marketing`) = commit `4369cd5`; site source is unchanged up to `ec33da8`. The CI site deploy was skipped because the API check before it failed (see the DNS problem below). Hosting channel `prev-live-dec10` expired on 2026-12-19.
-- DNS problem solved 2026-12-27: `api.resilai.org` has its four A records.
+- Production site (`resilai.org`, target `marketing`) = commit `4369cd5`; site source is unchanged up to `ec33da8`. The CI site deploy was skipped because the API check before it failed (DNS, solved 2026-12-27: `api.resilai.org` has its four A records). Hosting channel `prev-live-dec10` expired on 2026-12-19.
+- Paid organizations were dropped at every restart: the restore did not convert `current_period_end` back to a date. Fixed on `fix/paid-org-restore` (2026-12-31, not merged or deployed; production has the bug until then). Background connector sync still never finishes on staging (likely Cloud Run CPU throttling, not proven).
 - Tests on 24 Dec at PR #17's head: backend 1941 passed, 5 skipped (local Python 3.14; CI uses 3.11); frontend `tsc -b` clean, vitest 575 passed, `build:staging` and `build:production` ok. CI runs these suites only on PRs into `main` and `release/*`, not into `staging`.
 
 ## Backend for the native Android app, `fix/narrative-get-routes` (2026-12-27)
 - For the app: `docs/dev/android-api-contract.md`. New routes: `/api/v1/request-checks`, `/api/v1/questionnaires/frameworks`, `/api/v1/alerts`, `/api/v1/ai-act/{org}/discovered`. Migration `a6c3e9f1b5d2` (after `f4b2c8d1e7a3`).
-- AI scams answers and audit dates now survive a restart (`MIRROR_SPECS`). The executive summary and roadmap routes no longer answer 500.
+- AI scams answers and audit dates now survive a restart (`MIRROR_SPECS`). API keys and webhooks do not yet (PR #26). The executive summary and roadmap routes no longer answer 500.
 - Alerts send nothing yet: `POST /api/v1/alerts/run` answers 404 until `ALERTS_JOB_AUDIENCE` and `ALERTS_JOB_SERVICE_ACCOUNT` are set and an hourly Cloud Scheduler job with a Google identity token calls it. The Cloud Run account also needs the right to send Firebase messages (not checked).
 - AI app discovery needs the optional Microsoft permission `Directory.Read.All`. Customers are not asked for it yet; without it the route answers `permission_missing`.
-- Lost at a restart, not fixed here: API keys and webhooks.
-
-## PR #17 (details in `docs/agent_memory/ACTIVE_CONTEXT.md`, 2026-12-23)
-- Tenant leaks closed, audit calendar days, one canvas network map, AI Scam Readiness (`ai_attack_answers`, migration `f4b2c8d1e7a3`), Logic Firewall on Gemini input.
 - `three`, `3d-force-graph` and `react-force-graph-2d` are still in `package.json`. Staging has no `DATABASE_URL`: SQLite, tables from `create_all`, Alembic step skipped.
 
 ## Keyless GitHub deploys (2026-12-19/20)

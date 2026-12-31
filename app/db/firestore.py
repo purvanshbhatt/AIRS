@@ -419,6 +419,10 @@ def sync_orgs_from_firestore(db_session) -> int:
 
     from app.models.organization import Organization
     from datetime import datetime
+    from sqlalchemy import DateTime
+
+    # SQLite rejects ISO strings: one missed date column drops the whole org.
+    date_keys = {c.key for c in Organization.__table__.columns if isinstance(c.type, DateTime)}
 
     docs = firestore_get_all_orgs()
     count = 0
@@ -435,7 +439,7 @@ def sync_orgs_from_firestore(db_session) -> int:
                 if existing:
                     # Update in-place
                     for key, value in doc.items():
-                        if key in ("created_at", "updated_at"):
+                        if key in date_keys:
                             if value:
                                 try:
                                     value = datetime.fromisoformat(value)
@@ -450,7 +454,7 @@ def sync_orgs_from_firestore(db_session) -> int:
                     # Insert new
                     org = Organization(id=org_id)
                     for key, value in doc.items():
-                        if key in ("created_at", "updated_at"):
+                        if key in date_keys:
                             if value:
                                 try:
                                     value = datetime.fromisoformat(value)

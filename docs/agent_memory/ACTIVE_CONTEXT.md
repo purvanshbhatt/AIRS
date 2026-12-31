@@ -3,6 +3,10 @@ Date: 2026-12-23
 Status: Branch `fix/stitch-calendar-netmap-ai-threats` pushed (not merged): Stitch loop fixes (tenant leaks, telemetry socket auth), audit calendar day counting, network map rebuilt, AI Scam Readiness check, Logic Firewall on Gemini inputs. Backend 1927 passed; vitest 575 passed; build ok.
 
 ## Recent Actions
+- 2026-12-31 Paid organizations survive a restart (branch `fix/paid-org-restore` from `staging` at `4596c9a`):
+  - `sync_orgs_from_firestore` converted only `created_at` and `updated_at` to dates. SQLite refused the ISO string in `current_period_end`, so every organization with a billing end date was skipped (4 on staging at each start; none in the production logs read). Data stayed in Firestore.
+  - The restore now takes the date fields from the `Organization` columns.
+  - Open: background connector sync on staging starts but does not finish; workers time out. Likely Cloud Run CPU throttling between requests. Owner decision: always-on CPU or a scheduled HTTP job.
 - 2026-12-27 Backend for the native Android app (branch `fix/narrative-get-routes` from `staging` at `ea0829d`; the app itself is on `feat/android-v1`):
   - Suspicious-request log, live checks per framework (HIPAA Security Rule, NIST CSF 2.0), phone alerts, and AI apps found in Microsoft 365. Contract with real responses: `docs/dev/android-api-contract.md`.
   - AI scams answers and audit dates are mirrored, so a restart no longer loses them.

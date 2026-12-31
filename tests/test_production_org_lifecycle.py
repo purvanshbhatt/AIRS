@@ -827,6 +827,36 @@ class TestColdStartDurability:
 
         session2.close()
 
+    @pytest.mark.parametrize("already_cached", [False, True])
+    def test_paid_org_survives_cold_start(self, db_session, already_cached):
+        """An org with a billing end date is restored, not skipped, from its own document."""
+        from app.db.firestore import _decrypt_org_doc, _org_to_doc, sync_orgs_from_firestore
+        from app.models.organization import Organization
+
+        period_end = datetime(2027, 9, 22, tzinfo=timezone.utc)
+        org = create_test_org(db_session, owner_uid="paying-user")
+        org_id = org.id
+        org.subscription_plan = "growth"
+        org.subscription_status = "active"
+        org.current_period_end = period_end
+        doc = _decrypt_org_doc(_org_to_doc(org))
+        if already_cached:
+            org.subscription_plan = "free"
+            org.current_period_end = None
+        else:
+            db_session.delete(org)
+        db_session.commit()
+
+        with patch("app.db.firestore.is_firestore_available", return_value=True), \
+             patch("app.db.firestore.firestore_get_all_orgs", return_value=[doc]):
+            assert sync_orgs_from_firestore(db_session) == 1
+
+        db_session.expire_all()
+        restored = db_session.query(Organization).filter(Organization.id == org_id).one()
+        assert restored.subscription_plan == "growth"
+        assert restored.subscription_status == "active"
+        assert restored.current_period_end.replace(tzinfo=timezone.utc) == period_end
+
     def test_readiness_deterministic_after_cold_start(self):
         """Readiness score must be identical before and after cold start for same evidence."""
         from app.db.firestore import sync_orgs_from_firestore

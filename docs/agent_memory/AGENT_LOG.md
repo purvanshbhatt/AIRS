@@ -3768,3 +3768,26 @@ Blocked By:
 * None
 Affected Teams:
 * Backend
+
+---
+
+Date: 2026-12-31
+Agent: Claude Code (Opus 5.6)
+Task: Stop paid organizations from disappearing after a backend restart.
+Changes Made:
+* `app/db/firestore.py`: `sync_orgs_from_firestore` converts every date column of `Organization`, not only `created_at` and `updated_at`.
+Files Modified:
+* The file above, `tests/test_production_org_lifecycle.py` (one test, two cases: new row and existing row).
+Dependencies:
+* None added.
+Verification:
+* Both new cases failed before the change. Full backend suite: 2032 passed, 5 skipped.
+* Not checked: a restart on staging or production.
+Business Impact:
+* A customer who pays no longer loses access when the backend restarts.
+Next Recommended Task:
+* Deploy to staging, then check that the startup log skips no organization.
+Blocked By:
+* None
+Affected Teams:
+* Backend
